@@ -1,6 +1,20 @@
+<div align="center">
+
 # FlowMate
 
-**Build, automate, execute and recover.**
+### Visual Workflow Automation & Reliable Execution
+
+**Build. Automate. Execute. Recover.**
+
+![Status](https://img.shields.io/badge/Status-In_Development-D29922?style=flat-square)
+[![License: MIT](https://img.shields.io/badge/License-MIT-059669?style=flat-square)](LICENSE)
+![Stack](https://img.shields.io/badge/Stack-MENN-059669?style=flat-square)
+
+[Features](#planned-capabilities) · [Architecture](#architecture) · [Technology Stack](#technology-stack) · [Getting Started](#getting-started) · [License](#license)
+
+</div>
+
+---
 
 FlowMate is a proposed multi-tenant workflow automation platform built with MongoDB, Express, Next.js and Node.js. Its focus is visual automation, inspectable execution and safe failure recovery.
 
@@ -32,6 +46,30 @@ flowchart TD
 ```
 
 ## Technology stack
+
+### Frontend
+
+![Frontend](https://skillicons.dev/icons?i=nextjs,react,ts,tailwind&theme=light)
+
+### Backend
+
+![Backend](https://skillicons.dev/icons?i=nodejs,express&theme=light)
+
+### Database & infrastructure
+
+![Database & infrastructure](https://skillicons.dev/icons?i=mongodb,redis&theme=light)
+
+### Development & testing
+
+![Development & testing](https://skillicons.dev/icons?i=pnpm,githubactions,postman,git&theme=light)
+
+### Workflow & real-time
+
+![React Flow](https://img.shields.io/badge/React%20Flow-334155?style=flat-square) ![BullMQ](https://img.shields.io/badge/BullMQ-334155?style=flat-square) ![Socket.IO](https://img.shields.io/badge/Socket.IO-334155?style=flat-square) ![Zod](https://img.shields.io/badge/Zod-334155?style=flat-square) ![shadcn/ui](https://img.shields.io/badge/shadcn%2Fui-334155?style=flat-square)
+
+### Testing
+
+![Playwright](https://img.shields.io/badge/Playwright-334155?style=flat-square) ![Newman](https://img.shields.io/badge/Newman-334155?style=flat-square)
 
 | Layer | Technology |
 |---|---|
@@ -94,4 +132,4 @@ See the product blueprint, [roadmap](ROADMAP.md), [contribution guide](CONTRIBUT
 
 ## License
 
-License selection is pending. No open-source license is granted by this README.
+FlowMate is licensed under the [MIT License](LICENSE).
