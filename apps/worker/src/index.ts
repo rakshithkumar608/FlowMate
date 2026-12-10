@@ -22,7 +22,7 @@ async function bootstrapWorker() {
   });
   const pong = await redis.ping();
   if (pong !== 'PONG') {
-    throw new Error('Redis ping failed in worker: ${pong}');
+    throw new Error(`Redis ping failed in worker: ${pong}`);
   }
   logger.info('FlowMate worker runtime initialized (MongoDB + Redis verified)');
 
@@ -34,10 +34,31 @@ async function bootstrapWorker() {
     }
   }, 15_000);
 
+  let isShuttingDown = false;
+
+  const closeRedisWithDeadline = async (timeoutMs: number = 2000) => {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+      await Promise.race([
+        redis.quit(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Redis quit timed out')), timeoutMs);
+        }),
+      ]);
+    } catch (err) {
+      logger.warn({ err }, 'Forcing Redis disconnect after graceful quit timeout');
+      redis.disconnect();
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
+
   const shutdown = async (signal: string) => {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
     logger.info({ signal }, 'Draining FlowMate worker...');
     clearInterval(heartbeat);
-    await Promise.allSettled([redis.quit(), mongoClient.close()]);
+    await Promise.allSettled([closeRedisWithDeadline(), mongoClient.close()]);
     logger.info('FlowMate worker stopped cleanly');
     process.exit(0);
   };
