@@ -8,8 +8,11 @@
     "pnpm": ">=9.0.0"
   },
   "scripts": {
+    "predev": "pnpm --filter \"./packages/*\" build",
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
+    "predev:api": "pnpm --filter \"./packages/*\" build",
     "dev:api": "pnpm --filter @flowmate/api dev",
+    "predev:worker": "pnpm --filter \"./packages/*\" build",
     "dev:worker": "pnpm --filter @flowmate/worker dev",
     "dev:web": "pnpm --filter @flowmate/web dev",
     "build": "pnpm --filter \"./packages/*\" build && pnpm --filter \"./apps/*\" build",

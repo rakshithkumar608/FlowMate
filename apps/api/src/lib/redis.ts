@@ -6,8 +6,8 @@ export interface RedisConnection {
   close: () => Promise<void>;
 }
 
-export async function connectRedis(redishUrl: string): Promise<RedisConnection> {
-  const client = new Redis(redishUrl, {
+export async function connectRedis(redisUrl: string): Promise<RedisConnection> {
+  const client = new Redis(redisUrl, {
     maxRetriesPerRequest: null,
     enableReadyCheck: true,
     lazyConnect: true,
@@ -31,7 +31,19 @@ export async function connectRedis(redishUrl: string): Promise<RedisConnection> 
     client,
     checkReadiness,
     close: async () => {
-      await client.quit();
+      let timer: NodeJS.Timeout | undefined;
+      try {
+        await Promise.race([
+          client.quit(),
+          new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error('Redis quit timed out')), 2000);
+          }),
+        ]);
+      } catch {
+        client.disconnect();
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
     },
   };
 }
