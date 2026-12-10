@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --fm-surface: #ffffff;
+  --fm-bg: #f8fafc;
+  --fm-emerald: #059669;
+  --fm-mint: #d1fae5;
+  --fm-text: #0f172a;
+  --fm-secondary: #64748b;
+  --fm-border: #e2e8f0;
+}
+
+body {
+  background-color: var(--fm-bg);
+  color: var(--fm-text);
+  font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+}
