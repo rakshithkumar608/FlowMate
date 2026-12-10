@@ -1,0 +1,23 @@
+{
+  "name": "@flowmate/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@flowmate/config": "workspace:*",
+    "@flowmate/contracts": "workspace:*",
+    "@flowmate/engine": "workspace:*",
+    "@flowmate/nodes": "workspace:*",
+    "bullmq": "^5.34.3",
+    "ioredis": "^5.4.2",
+    "mongodb": "^6.12.0",
+    "pino": "^9.6.0"
+  }
+}
