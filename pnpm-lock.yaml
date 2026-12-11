@@ -20,6 +20,9 @@ importers:
       eslint-config-prettier:
         specifier: ^9.1.0
         version: 9.1.2(eslint@9.39.5(jiti@1.21.7))
+      mongodb:
+        specifier: ^6.12.0
+        version: 6.22.0
       prettier:
         specifier: ^3.4.2
         version: 3.10.2

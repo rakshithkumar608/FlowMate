@@ -1,16 +1,21 @@
-name: Repository checks
+name: FlowMate CI
 on: [push, pull_request]
 permissions:
   contents: read
 jobs:
-  foundation:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Check repository documentation
-        run: |
-          test -s README.md
-          test -s CONTRIBUTING.md
-          test -s SECURITY.md
-          test -s ROADMAP.md
-          echo "Documentation checks only; application CI is pending scaffold."
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test

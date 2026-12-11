@@ -1,0 +1,88 @@
+openapi: 3.1.0
+info:
+  title: FlowMate REST API
+  version: 0.1.0
+  description: Phase 01 foundation contract for FlowMate API
+servers:
+  - url: /api/v1
+    description: Same-origin proxy base path
+paths:
+  /health/live:
+    get:
+      summary: Process liveness probe
+      responses:
+        '200':
+          description: API process is alive
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LivenessResponse'
+  /health/ready:
+    get:
+      summary: Dependency readiness probe (MongoDB RS + Redis)
+      responses:
+        '200':
+          description: Core dependencies ready
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessResponse'
+        '503':
+          description: Dependency unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  schemas:
+    Meta:
+      type: object
+      required: [requestId]
+      properties:
+        requestId: { type: string }
+        nextCursor: { type: string }
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: {}
+            requestId: { type: string }
+    LivenessResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [status, service, uptimeSec, timestamp]
+          properties:
+            status: { type: string, enum: [ok] }
+            service: { type: string }
+            uptimeSec: { type: number }
+            timestamp: { type: string, format: date-time }
+        meta:
+          $ref: '#/components/schemas/Meta'
+    ReadinessResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [status, checks, timestamp]
+          properties:
+            status: { type: string, enum: [ready] }
+            checks:
+              type: object
+              required: [mongodb, mongodbReplicaSet, redis]
+              properties:
+                mongodb: { type: string, enum: [up, down] }
+                mongodbReplicaSet: { type: string, enum: [up, down] }
+                redis: { type: string, enum: [up, down] }
+            timestamp: { type: string, format: date-time }
+        meta:
+          $ref: '#/components/schemas/Meta'

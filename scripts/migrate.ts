@@ -1,0 +1,52 @@
+import { createHash } from 'node:crypto';
+import { MongoClient } from 'mongodb';
+import { loadEnvironmentFile, parseServerEnv } from '../packages/config/src/index.js';
+import { migration0001 } from './migrations/0001_init_migrations_collection.js';
+
+const migrations = [migration0001];
+
+async function runMigrations() {
+  loadEnvironmentFile();
+  const env = parseServerEnv();
+  const client = new MongoClient(env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 });
+
+  await client.connect();
+  try {
+    const db = client.db();
+    const hello = await db.admin().command({ hello: 1 });
+    if (!hello.setName && hello.msg !== 'isdbgrid') {
+      throw new Error(
+        'MongoDB Replica Set is required for FlowMate ACID transactions (no setName detected).',
+      );
+    }
+
+    const col = db.collection<{ id: string; checksum: string; appliedAt: Date }>('_migrations');
+
+    for (const migration of migrations) {
+      const checksum = createHash('sha256')
+        .update(`${migration.id}:${migration.up.toString()}`)
+        .digest('hex');
+
+      const already = await col.findOne({ id: migration.id });
+      if (already) {
+        if (already.checksum !== checksum) {
+          throw new Error(`Checksum mismatch for already applied migration ${migration.id}`);
+        }
+        process.stdout.write(`[SKIP] ${migration.id} already applied`);
+        continue;
+      }
+
+      process.stdout.write(`[APPLY] ${migration.id} — ${migration.description}`);
+      await migration.up(db);
+      await col.insertOne({ id: migration.id, checksum, appliedAt: new Date() });
+      process.stdout.write(`[DONE] ${migration.id}`);
+    }
+  } finally {
+    await client.close();
+  }
+}
+
+runMigrations().catch((err) => {
+  console.error('Migration failed:', err);
+  process.exit(1);
+});
