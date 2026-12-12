@@ -17,6 +17,14 @@
     "lint": "eslint src"
   },
   "dependencies": {
-    "@flowmate/contracts": "workspace:*"
+    "@flowmate/config": "workspace:*",
+    "@flowmate/contracts": "workspace:*",
+    "@notionhq/client": "^5.35.0",
+    "@octokit/rest": "^22.0.1",
+    "@slack/web-api": "^8.8.0",
+    "googleapis": "^191.0.0",
+    "ipaddr.js": "^2.5.0",
+    "mongodb": "^6.12.0",
+    "zod": "^3.25.76"
   }
 }
