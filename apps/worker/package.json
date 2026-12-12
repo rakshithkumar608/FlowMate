@@ -16,8 +16,14 @@
     "@flowmate/engine": "workspace:*",
     "@flowmate/nodes": "workspace:*",
     "bullmq": "^5.34.3",
+    "cron-parser": "^5.10.7",
     "ioredis": "^5.4.2",
+    "luxon": "^3.7.2",
     "mongodb": "^6.12.0",
-    "pino": "^9.6.0"
+    "pino": "^9.6.0",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/luxon": "^3.7.6"
   }
 }

@@ -2,8 +2,9 @@ import { createHash } from 'node:crypto';
 import { MongoClient } from 'mongodb';
 import { loadEnvironmentFile, parseServerEnv } from '../packages/config/src/index.js';
 import { migration0001 } from './migrations/0001_init_migrations_collection.js';
+import { migration0002 } from './migrations/0002_seed_public_plans.js';
 
-const migrations = [migration0001];
+const migrations = [migration0001, migration0002];
 
 async function runMigrations() {
   loadEnvironmentFile();
@@ -32,14 +33,14 @@ async function runMigrations() {
         if (already.checksum !== checksum) {
           throw new Error(`Checksum mismatch for already applied migration ${migration.id}`);
         }
-        process.stdout.write(`[SKIP] ${migration.id} already applied`);
+        process.stdout.write(`[SKIP] ${migration.id} already applied\n`);
         continue;
       }
 
-      process.stdout.write(`[APPLY] ${migration.id} — ${migration.description}`);
+      process.stdout.write(`[APPLY] ${migration.id} — ${migration.description}\n`);
       await migration.up(db);
       await col.insertOne({ id: migration.id, checksum, appliedAt: new Date() });
-      process.stdout.write(`[DONE] ${migration.id}`);
+      process.stdout.write(`[DONE] ${migration.id}\n`);
     }
   } finally {
     await client.close();
