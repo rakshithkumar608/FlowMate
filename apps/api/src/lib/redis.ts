@@ -13,6 +13,10 @@ export async function connectRedis(redisUrl: string): Promise<RedisConnection> {
     lazyConnect: true,
   });
 
+  client.on('error', () => {
+    //Readiness & Server lifecycle handle connection error cleanly without unhandled emitter crasher.
+  });
+
   await client.connect();
   const pong = await client.ping();
   if (pong !== 'PONG') {
@@ -20,11 +24,19 @@ export async function connectRedis(redisUrl: string): Promise<RedisConnection> {
   }
 
   async function checkReadiness(): Promise<boolean> {
+    let timer: NodeJS.Timeout | undefined;
     try {
-      const res = await client.ping();
+      const res = await Promise.race([
+        client.ping(),
+        new Promise<string>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('Redis readiness timeout')), 2000);
+        }),
+      ]);
       return res === 'PONG';
     } catch {
       return false;
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }
   return {

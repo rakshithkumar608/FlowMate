@@ -10,14 +10,16 @@ import { notFoundMiddleware } from './middleware/notFound.js';
 import { createErrorHandler } from './middleware/errorHandler.js';
 import { createApiV1Router } from './routes/index.js';
 import { HealthDependencies } from './routes/health.routes.js';
+import { Db } from 'mongodb';
 
 export interface CreateAppOptions {
   env: ServerEnv;
   logger: Logger;
   healthDeps: HealthDependencies;
+  db: Db;
 }
 
-export function createApp({ env, logger, healthDeps }: CreateAppOptions): Express {
+export function createApp({ env, logger, healthDeps, db }: CreateAppOptions): Express {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -27,6 +29,20 @@ export function createApp({ env, logger, healthDeps }: CreateAppOptions): Expres
     pinoHttp({
       logger,
       genReqId: (req) => req.requestId,
+      serializers: {
+        req(req) {
+          return {
+            id: req.id,
+            method: req.method,
+            url: req.url,
+          };
+        },
+        res(res) {
+          return {
+            statusCode: res.statusCode,
+          };
+        },
+      },
     }),
   );
   app.use(helmet());
@@ -45,7 +61,7 @@ export function createApp({ env, logger, healthDeps }: CreateAppOptions): Expres
   app.use(compression());
   app.use(express.json({ limit: RUNTIME_LIMITS.maxPayloadBytes }));
 
-  app.use('/api/v1', createApiV1Router(healthDeps));
+  app.use('/api/v1', createApiV1Router({healthDeps, db}));
 
   app.use(notFoundMiddleware);
   app.use(createErrorHandler(logger));
