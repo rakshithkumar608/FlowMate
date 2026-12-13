@@ -1,0 +1,98 @@
+'use client';
+
+import { usePathname } from 'next/navigation';
+import { useState } from 'react';
+import { FlowMateLogo } from './flowmate-logo';
+import Link from 'next/link';
+import { cn } from '@/lib/cn';
+import { Button } from '../ui/button';
+import { Menu, X } from 'lucide-react';
+
+const NAV_LINKS = [
+  { href: '/features', label: 'Features' },
+  { href: '/pricing', label: 'Pricing' },
+  { href: '/docs', label: 'Docs' },
+  { href: '/status', label: 'Status' },
+];
+
+export function PublicNavbar() {
+  const pathname = usePathname();
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  return (
+    <header className="sticky top-0 z-40 h-16 border-b border-fm-border bg-fm-surface/95 backdrop-blur">
+      <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-4 sm:px-6">
+        <FlowMateLogo href="/" />
+
+        <nav aria-label="Primary navigation" className="hidden items-center gap-1 md:flex">
+          {NAV_LINKS.map((item) => {
+            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  'rounded-btn px-3 py-2 text-sm font-medium transition-colors',
+                  active
+                    ? 'bg-fm-mint text-fm-emerald'
+                    : 'text-fm-secondary hover:bg-fm-bg hover:text-fm-text',
+                )}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="hidden items-center gap-3 md:flex">
+          <Button variant={'secondary'} asChild>
+            <Link href="/login">Log in</Link>
+          </Button>
+          <Button asChild>
+            <Link href={'/register'}>Get Started</Link>
+          </Button>
+        </div>
+
+        <button
+          type="button"
+          aria-label="Toggle menu"
+          aria-expanded={mobileOpen}
+          onClick={() => setMobileOpen((prev) => !prev)}
+          className="rounded-btn p-2 text-fm-secondary hover:bg-fm-bg md:hidden"
+        >
+          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+        </button>
+      </div>
+
+      {mobileOpen && (
+        <div className="border-b border-fm-border bg-fm-surface px-4 py-4 md:hidden">
+          <nav className="flex flex-col gap-1">
+            {NAV_LINKS.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileOpen(false)}
+                className={cn(
+                  'rounded-btn px-3 py-2 text-sm font-medium',
+                  pathname === item.href
+                    ? 'bg-fm-mint text-fm-emerald'
+                    : 'text-fm-secondary hover:bg-fm-bg',
+                )}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="mt-4 flex flex-col gap-2">
+            <Button variant="secondary" asChild>
+              <Link href="/login">Log in</Link>
+            </Button>
+            <Button asChild>
+              <Link href="/register">Get Started</Link>
+            </Button>
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}
