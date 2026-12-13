@@ -20,11 +20,14 @@ async function bootstrap() {
   const app = createApp({
     env,
     logger,
+    db: mongo.db,
     healthDeps: {
       checkMongo: mongo.checkReadiness,
       checkRedis: redis.checkReadiness,
     },
   });
+
+
 
   const server = app.listen(env.PORT, () => {
     logger.info({  port: env.PORT, env: env.NODE_ENV}, 'FlowMate API listening');

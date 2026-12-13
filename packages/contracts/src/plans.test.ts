@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import { formatMinorPrice, pplanCatalogItemSchema } from './plans.js';
+import { formatMinorPrice, planCatalogItemSchema } from './plans.js';
 describe('plans contract helpers', () => {
   it('formats integer minor currency units accurately', () => {
     expect(formatMinorPrice(0, 'USD')).toBe('$0');
@@ -9,7 +9,7 @@ describe('plans contract helpers', () => {
   });
 
   it('validates PlanCatalogDto structure', () => {
-    const parsed = pplanCatalogItemSchema.safeParse({
+    const parsed = planCatalogItemSchema.safeParse({
       code: 'free',
       name: 'Free',
       description: 'Starter Plan',
@@ -24,7 +24,7 @@ describe('plans contract helpers', () => {
         maxConcurrentRuns: 2,
         retentionDays: 14,
       },
-      features: ['Visual Studio', 'Manual & weebhook runs'],
+      features: ['Visual Studio', 'Manual & webhook runs'],
       sortOrder: 1,
     });
     expect(parsed.success).toBe(true);

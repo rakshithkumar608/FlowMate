@@ -21,6 +21,7 @@ describe('Health endpoints (Real MongoDB RS + Redis)', () => {
     app = createApp({
       env,
       logger,
+      db: mongo.db,
       healthDeps: {
         checkMongo: mongo.checkReadiness,
         checkRedis: redis.checkReadiness,
@@ -49,6 +50,7 @@ describe('Health endpoints (Real MongoDB RS + Redis)', () => {
     const degradedApp = createApp({
       env,
       logger: createLogger('silent'),
+      db: mongo.db,
       healthDeps: {
         checkMongo: mongo.checkReadiness,
         checkRedis: async () => false,

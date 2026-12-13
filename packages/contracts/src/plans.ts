@@ -13,7 +13,7 @@ export const planLimitsSchema = z.object({
   retentionDays: z.number().int().positive(),
 });
 
-export const pplanCatalogItemSchema = z.object({
+export const planCatalogItemSchema = z.object({
   code: planCodeSchema,
   name: z.string().min(1),
   description: z.string().min(1),
@@ -26,8 +26,8 @@ export const pplanCatalogItemSchema = z.object({
   sortOrder: z.number().int().nonnegative(),
 });
 
-export type PlanCatalogDto = z.infer<typeof pplanCatalogItemSchema>;
-export const publicPlansResponseSchema = createSuccessEnvelopeSchema(z.array(pplanCatalogItemSchema));
+export type PlanCatalogDto = z.infer<typeof planCatalogItemSchema>;
+export const publicPlansResponseSchema = createSuccessEnvelopeSchema(z.array(planCatalogItemSchema));
 
 
 export function formatMinorPrice(amountMinor: number, currency: 'USD' | 'INR'): string {
