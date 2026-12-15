@@ -7,7 +7,7 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        emerald: 'bg-fm-mint text-fm-emerald',
+        emerald: 'bg-fm-mint text-[#065F46]',
         neutral: 'border border-fm-border bg-fm-bg text-fm-secondary',
         warning: 'bg-amber-100 text-amber-800',
         error: 'bg-red-100 text-fm-error',

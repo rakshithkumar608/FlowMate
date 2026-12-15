@@ -97,7 +97,6 @@ export function PublicFooter() {
             href="https://github.com/rakshithkumar608/FlowMate"
             target="_blank"
             rel="noopener noreferrer"
-            aria-label="FlowMate GitHub Repository"
             className="inline-flex items-center gap-1.5 rounded-btn px-2 py-1 text-fm-secondary transition-colors hover:bg-fm-bg hover:text-fm-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fm-emerald"
           >
             <Github className="h-4 w-4" aria-hidden="true" />

@@ -28,7 +28,7 @@ export function TabsTrigger({
   return (
     <TabsPrimitive.Trigger
       className={cn(
-        'rounded-md px-3 py-1.5 text-sm font-medium text-fm-secondary transition-colors data-[state=active]:bg-fm-emerald data-[state=active]:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fm-emerald',
+        'rounded-md px-3 py-1.5 text-sm font-medium text-fm-secondary transition-colors data-[state=active]:bg-[#047857] data-[state=active]:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fm-emerald',
         className,
       )}
       {...props}

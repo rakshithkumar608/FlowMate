@@ -15,7 +15,6 @@ import {
   Sparkles,
   Workflow,
 } from 'lucide-react';
-import { Command } from 'cmdk';
 import { IntegrationIcon } from '@/components/brand/integration-icons';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/cn';
@@ -59,7 +58,7 @@ export function DocsShell({ article }: { article: DocArticle }) {
       <div className="border-b border-fm-border bg-gradient-to-b from-white via-white to-emerald-50/40">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-6 px-4 py-10 sm:px-6">
           <div>
-            <span className="text-xs font-semibold uppercase tracking-wider text-fm-emerald">
+            <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
               Documentation
             </span>
             <h1 className="mt-1 text-3xl font-bold tracking-tight text-fm-text sm:text-4xl">
@@ -169,7 +168,7 @@ export function DocsShell({ article }: { article: DocArticle }) {
                 </div>
                 <Link
                   href="/docs/workflows"
-                  className="inline-flex items-center gap-1.5 rounded-btn bg-fm-emerald px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-fm-emeraldHover"
+                  className="inline-flex items-center gap-1.5 rounded-btn bg-emerald-700 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-800"
                 >
                   Read Workflows Guide
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -262,39 +261,46 @@ export function DocsShell({ article }: { article: DocArticle }) {
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
         <DialogContent className="max-w-lg p-0">
           <DialogTitle className="sr-only">Search Documentation</DialogTitle>
-          <Command shouldFilter={false}>
-            <div className="flex items-center border-b border-fm-border px-3">
-              <Search className="h-4 w-4 text-fm-secondary" aria-hidden="true" />
-              <Command.Input
-                value={query}
-                onValueChange={setQuery}
-                placeholder="Search documentation..."
-                className="h-11 w-full bg-transparent px-3 text-sm text-fm-text focus:outline-none"
-              />
-            </div>
-            <Command.List className="max-h-72 overflow-y-auto p-2">
-              {filtered.length === 0 ? (
-                <div className="p-6 text-center text-sm text-fm-secondary">
-                  No matching documentation found.
-                </div>
-              ) : (
-                filtered.map((doc) => (
-                  <Command.Item
-                    key={doc.slug}
-                    value={doc.slug}
-                    onSelect={() => {
-                      setSearchOpen(false);
-                      router.push(`/docs/${doc.slug}`);
-                    }}
-                    className="cursor-pointer rounded-btn px-3 py-2 text-sm aria-selected:bg-fm-mint aria-selected:text-emerald-900"
-                  >
-                    <div className="font-medium">{doc.title}</div>
-                    <div className="text-xs text-fm-secondary">{doc.summary}</div>
-                  </Command.Item>
-                ))
-              )}
-            </Command.List>
-          </Command>
+          <div className="flex items-center border-b border-fm-border px-3">
+            <Search className="h-4 w-4 text-fm-secondary" aria-hidden="true" />
+            <input
+              type="search"
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && filtered[0]) {
+                  e.preventDefault();
+                  router.push(`/docs/${filtered[0].slug}`);
+                  setSearchOpen(false);
+                }
+              }}
+              placeholder="Search documentation..."
+              className="h-11 w-full bg-transparent px-3 text-sm text-fm-text focus:outline-none"
+            />
+          </div>
+          <nav aria-label="Search results" className="max-h-72 overflow-y-auto p-2">
+            {filtered.length === 0 ? (
+              <div className="p-6 text-center text-sm text-fm-secondary">
+                No matching documentation found.
+              </div>
+            ) : (
+              <ul className="space-y-1">
+                {filtered.map((doc) => (
+                  <li key={doc.slug}>
+                    <Link
+                      href={`/docs/${doc.slug}`}
+                      onClick={() => setSearchOpen(false)}
+                      className="block w-full rounded-btn px-3 py-2 text-sm transition-colors hover:bg-fm-mint hover:text-emerald-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fm-emerald"
+                    >
+                      <div className="font-medium">{doc.title}</div>
+                      <div className="text-xs text-fm-secondary">{doc.summary}</div>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </nav>
         </DialogContent>
       </Dialog>
     </div>
