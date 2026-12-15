@@ -51,6 +51,52 @@
           ]
         }
       ]
+    },
+    {
+      "name": "02 - Public Catalog",
+      "item": [
+        {
+          "name": "List Public Plans",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/plans"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Has free plan', () => pm.expect(body.data.some(p => p.code === 'free')).to.be.true);",
+                  "pm.test('Yearly total is >= monthly price', () => pm.expect(body.data.every(p => p.priceYearlyMinor >= p.priceMonthlyMinor)).to.be.true);",
+                  "pm.test('Has requestId', () => pm.expect(body.meta.requestId).to.be.a('string'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Public Capabilities",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/capabilities"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const raw = pm.response.text();",
+                  "pm.test('No 100+ marketing fluff', () => pm.expect(raw).to.not.include('100+'));",
+                  "pm.test('Has integrations array', () => pm.expect(pm.response.json().data.integrations.length).to.be.above(5));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

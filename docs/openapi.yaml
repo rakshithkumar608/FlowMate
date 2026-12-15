@@ -33,6 +33,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /plans:
+    get:
+      summary: List public configurable subscription plans
+      responses:
+        '200':
+          description: Active public plan catalog
+  /capabilities:
+    get:
+      summary: List implemented node categories and initial integrations
+      responses:
+        '200':
+          description: Public platform capability catalog
 components:
   schemas:
     Meta:

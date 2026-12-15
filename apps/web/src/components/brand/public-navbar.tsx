@@ -6,7 +6,7 @@ import { FlowMateLogo } from './flowmate-logo';
 import Link from 'next/link';
 import { cn } from '@/lib/cn';
 import { Button } from '../ui/button';
-import { Menu, X } from 'lucide-react';
+import { ArrowRight, Menu, X } from 'lucide-react';
 
 const NAV_LINKS = [
   { href: '/features', label: 'Features' },
@@ -34,7 +34,7 @@ export function PublicNavbar() {
                 className={cn(
                   'rounded-btn px-3 py-2 text-sm font-medium transition-colors',
                   active
-                    ? 'bg-fm-mint text-fm-emerald'
+                    ? 'bg-fm-mint text-[#065F46]'
                     : 'text-fm-secondary hover:bg-fm-bg hover:text-fm-text',
                 )}
               >
@@ -49,7 +49,10 @@ export function PublicNavbar() {
             <Link href="/login">Log in</Link>
           </Button>
           <Button asChild>
-            <Link href={'/register'}>Get Started</Link>
+            <Link href={'/register'}>
+              Get Started Free
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
           </Button>
         </div>
 
@@ -75,7 +78,7 @@ export function PublicNavbar() {
                 className={cn(
                   'rounded-btn px-3 py-2 text-sm font-medium',
                   pathname === item.href
-                    ? 'bg-fm-mint text-fm-emerald'
+                    ? 'bg-fm-mint text-[#065F46]'
                     : 'text-fm-secondary hover:bg-fm-bg',
                 )}
               >
@@ -88,7 +91,10 @@ export function PublicNavbar() {
               <Link href="/login">Log in</Link>
             </Button>
             <Button asChild>
-              <Link href="/register">Get Started</Link>
+              <Link href="/register">
+                Get Started Free
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
             </Button>
           </div>
         </div>
