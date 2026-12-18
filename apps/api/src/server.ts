@@ -21,6 +21,8 @@ async function bootstrap() {
     env,
     logger,
     db: mongo.db,
+    mongoClient: mongo.client,
+    redisClient: redis.client,
     healthDeps: {
       checkMongo: mongo.checkReadiness,
       checkRedis: redis.checkReadiness,

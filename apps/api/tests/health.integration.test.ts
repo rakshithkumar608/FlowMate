@@ -22,6 +22,8 @@ describe('Health endpoints (Real MongoDB RS + Redis)', () => {
       env,
       logger,
       db: mongo.db,
+      mongoClient: mongo.client,
+      redisClient: redis.client,
       healthDeps: {
         checkMongo: mongo.checkReadiness,
         checkRedis: redis.checkReadiness,
@@ -51,6 +53,8 @@ describe('Health endpoints (Real MongoDB RS + Redis)', () => {
       env,
       logger: createLogger('silent'),
       db: mongo.db,
+      mongoClient: mongo.client,
+      redisClient: redis.client,
       healthDeps: {
         checkMongo: mongo.checkReadiness,
         checkRedis: async () => false,
