@@ -59,7 +59,7 @@ export function createApiV1Router({
     emailService,
   );
   const oauthService = redisClient
-    ? new OAuthService(env, redisClient, mongoClient, userRepo, oauthRepo, authService)
+    ? new OAuthService(env, redisClient, mongoClient, userRepo, oauthRepo, tokenRepo, authService)
     : undefined;
 
   const authenticate = createAuthenticateMiddleware(tokenService, sessionRepo, userRepo);

@@ -26,7 +26,7 @@ export function createAuthRouter(
 
   // Cookie-authenticated mutations strictly enforce CSRF origin + double-submit token
   router.post('/refresh', csrf, controller.refresh);
-  router.post('/logout', csrf, authenticate, controller.logout);
+  router.post('/logout', csrf, controller.logout);
   router.get('/me', authenticate, controller.me);
   router.get('/sessions', authenticate, controller.listSessions);
   router.delete('/sessions/:id', csrf, authenticate, controller.revokeSession);

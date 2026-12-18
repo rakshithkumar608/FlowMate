@@ -7,6 +7,7 @@ export interface SessionDocument {
   familyId: string;
   tokenHash: string;
   previousTokenHash: string | null;
+  usedTokenHashes?: string[];
   revokedAt: Date | null;
   revokedReason: string | null;
   userAgent: string;
@@ -35,14 +36,17 @@ export class SessionRepository {
     this.col = db.collection<SessionDocument>('sessions');
   }
 
-  async create(input: {
-    userId: ObjectId;
-    familyId: string;
-    tokenHash: string;
-    userAgent: string;
-    ipAddress: string;
-    expiresAt: Date;
-  }): Promise<SessionDocument> {
+  async create(
+    input: {
+      userId: ObjectId;
+      familyId: string;
+      tokenHash: string;
+      userAgent: string;
+      ipAddress: string;
+      expiresAt: Date;
+    },
+    session?: ClientSession,
+  ): Promise<SessionDocument> {
     const now = new Date();
     const doc: SessionDocument = {
       _id: new ObjectId(),
@@ -50,6 +54,7 @@ export class SessionRepository {
       familyId: input.familyId,
       tokenHash: input.tokenHash,
       previousTokenHash: null,
+      usedTokenHashes: [],
       revokedAt: null,
       revokedReason: null,
       userAgent: input.userAgent,
@@ -58,7 +63,7 @@ export class SessionRepository {
       expiresAt: input.expiresAt,
       createdAt: now,
     };
-    await this.col.insertOne(doc);
+    await this.col.insertOne(doc, { session });
     return doc;
   }
 
@@ -73,7 +78,7 @@ export class SessionRepository {
 
   findByTokenOrPreviousHash(tokenHash: string): Promise<SessionDocument | null> {
     return this.col.findOne({
-      $or: [{ tokenHash }, { previousTokenHash: tokenHash }],
+      $or: [{ tokenHash }, { previousTokenHash: tokenHash }, { usedTokenHashes: tokenHash }],
     });
   }
 
@@ -98,6 +103,9 @@ export class SessionRepository {
           expiresAt: input.newExpiresAt,
           lastActiveAt: now,
         },
+        $push: {
+          usedTokenHashes: input.expectedTokenHash,
+        },
       },
       { returnDocument: 'after' },
     );
@@ -114,6 +122,14 @@ export class SessionRepository {
     if (!ObjectId.isValid(sessionId) || !ObjectId.isValid(userId)) return false;
     const res = await this.col.updateOne(
       { _id: new ObjectId(sessionId), userId: new ObjectId(userId), revokedAt: null },
+      { $set: { revokedAt: new Date(), revokedReason: reason } },
+    );
+    return res.matchedCount > 0;
+  }
+
+  async revokeByTokenHash(tokenHash: string, reason: string): Promise<boolean> {
+    const res = await this.col.updateOne(
+      { tokenHash, revokedAt: null },
       { $set: { revokedAt: new Date(), revokedReason: reason } },
     );
     return res.matchedCount > 0;

@@ -5,8 +5,15 @@ import { migration0001 } from './migrations/0001_init_migrations_collection.js';
 import { migration0002 } from './migrations/0002_seed_public_plans.js';
 import { migration0003 } from './migrations/0003_update_yearly_plan_pricing.js';
 import { migration0004 } from './migrations/0004_auth_collections.js';
+import { migration0005 } from './migrations/0005_session_used_token_index.js';
 
-const migrations = [migration0001, migration0002, migration0003, migration0004];
+const migrations = [
+  migration0001,
+  migration0002,
+  migration0003,
+  migration0004,
+  migration0005,
+];
 
 async function runMigrations() {
   loadEnvironmentFile();

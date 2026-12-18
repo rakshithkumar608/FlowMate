@@ -1,9 +1,10 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { Redis } from 'ioredis';
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 import type { MongoClient, ObjectId } from 'mongodb';
 import type { ServerEnv } from '@flowmate/config';
 import { AppError } from '../middleware/errorHandler.js';
+import { AuthTokenRepository } from '../repositories/authToken.repo.js';
 import { UserRepository } from '../repositories/user.repo.js';
 import { AuthService, IssuedAuthCookies } from './auth.service.js';
 import { OAuthAccountRepository, OAuthProviderName } from '../repositories/oauthAccount.repo.js';
@@ -15,6 +16,7 @@ interface PendingOAuthState {
   provider: OAuthProviderName;
   codeVerifier: string;
   nonce: string;
+  bindingHash: string;
 }
 
 export class OAuthService {
@@ -24,6 +26,7 @@ export class OAuthService {
     private readonly mongoClient: MongoClient,
     private readonly userRepo: UserRepository,
     private readonly oauthRepo: OAuthAccountRepository,
+    private readonly tokenRepo: AuthTokenRepository,
     private readonly authService: AuthService,
   ) {}
 
@@ -33,7 +36,9 @@ export class OAuthService {
       : this.env.capabilities.githubOAuthEnabled;
   }
 
-  async buildAuthorizationUrl(provider: OAuthProviderName): Promise<string> {
+  async buildAuthorizationUrl(
+    provider: OAuthProviderName,
+  ): Promise<{ url: string; browserBindSecret: string }> {
     if (!this.isProviderEnabled(provider)) {
       throw new AppError(
         503,
@@ -45,9 +50,11 @@ export class OAuthService {
     const state = randomBytes(24).toString('base64url');
     const nonce = randomBytes(24).toString('base64url');
     const codeVerifier = randomBytes(32).toString('base64url');
+    const browserBindSecret = randomBytes(24).toString('base64url');
+    const bindingHash = createHash('sha256').update(browserBindSecret).digest('hex');
     const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url');
 
-    const payload: PendingOAuthState = { provider, codeVerifier, nonce };
+    const payload: PendingOAuthState = { provider, codeVerifier, nonce, bindingHash };
     await this.redis.set(
       `oauth_state:${state}`,
       JSON.stringify(payload),
@@ -68,7 +75,10 @@ export class OAuthService {
         code_challenge: codeChallenge,
         code_challenge_method: 'S256',
       });
-      return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+      return {
+        url: `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`,
+        browserBindSecret,
+      };
     }
 
     const params = new URLSearchParams({
@@ -79,13 +89,17 @@ export class OAuthService {
       code_challenge: codeChallenge,
       code_challenge_method: 'S256',
     });
-    return `https://github.com/login/oauth/authorize?${params.toString()}`;
+    return {
+      url: `https://github.com/login/oauth/authorize?${params.toString()}`,
+      browserBindSecret,
+    };
   }
 
   async handleCallback(
     provider: OAuthProviderName,
     code: string,
     state: string,
+    browserBindSecret: string | undefined,
     meta: { userAgent: string; ipAddress: string },
   ): Promise<IssuedAuthCookies> {
     if (!this.isProviderEnabled(provider)) {
@@ -100,6 +114,18 @@ export class OAuthService {
     const pending = JSON.parse(rawPending) as PendingOAuthState;
     if (pending.provider !== provider) {
       throw new AppError(400, 'INVALID_OAUTH_STATE', 'OAuth provider mismatch.');
+    }
+
+    if (!browserBindSecret) {
+      throw new AppError(400, 'INVALID_OAUTH_STATE', 'Missing OAuth browser binding cookie.');
+    }
+    const expectedBinding = Buffer.from(pending.bindingHash, 'hex');
+    const actualBinding = createHash('sha256').update(browserBindSecret).digest();
+    if (
+      expectedBinding.length !== actualBinding.length ||
+      !timingSafeEqual(expectedBinding, actualBinding)
+    ) {
+      throw new AppError(400, 'INVALID_OAUTH_STATE', 'OAuth browser binding mismatch.');
     }
 
     const identity =
@@ -152,7 +178,9 @@ export class OAuthService {
             mongoSession,
           );
         } else if (!user.verifiedAt) {
-          await this.userRepo.markVerified(user._id, mongoSession);
+          await this.userRepo.clearUnverifiedPasswordAndVerify(user._id, mongoSession);
+          await this.tokenRepo.invalidateUnusedByUser(user._id, 'email_verify', mongoSession);
+          await this.tokenRepo.invalidateUnusedByUser(user._id, 'password_reset', mongoSession);
         }
 
         if (user.status !== 'active') {
@@ -298,7 +326,7 @@ export class OAuthService {
       verified: boolean;
     }>;
 
-    const primary = emails.find((e) => e.primary && e.verified) ?? emails.find((e) => e.verified);
+    const primary = emails.find((e) => e.primary && e.verified);
     return {
       subject: String(profile.id),
       email: primary?.email ?? '',

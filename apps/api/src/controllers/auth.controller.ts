@@ -141,9 +141,11 @@ export class AuthController {
 
   logout = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      if (req.auth) {
-        await this.authService.logout(req.auth.userId, req.auth.sessionId);
-      }
+      const accessToken =
+        typeof req.cookies?.fm_access === 'string' ? req.cookies.fm_access : undefined;
+      const refreshToken =
+        typeof req.cookies?.fm_refresh === 'string' ? req.cookies.fm_refresh : undefined;
+      await this.authService.logoutWithTokens({ accessToken, refreshToken });
       this.clearAuthCookies(res);
       res.status(204).send();
     } catch (err) {
@@ -212,7 +214,13 @@ export class AuthController {
       if (provider !== 'google' && provider !== 'github') {
         throw new AppError(404, 'OAUTH_PROVIDER_NOT_FOUND', 'Unsupported OAuth provider.');
       }
-      const url = await this.oauthService.buildAuthorizationUrl(provider);
+      const { url, browserBindSecret } = await this.oauthService.buildAuthorizationUrl(provider);
+      res.cookie('fm_oauth_bind', browserBindSecret, {
+        ...this.cookieBaseOptions(),
+        httpOnly: true,
+        path: '/api/v1/auth/oauth',
+        maxAge: 5 * 60 * 1000,
+      });
       res.redirect(302, url);
     } catch (err) {
       next(err);
@@ -221,15 +229,27 @@ export class AuthController {
 
   oauthCallback = async (req: Request, res: Response): Promise<void> => {
     const provider = req.params.provider as OAuthProviderName;
+    const clearOAuthBindCookie = () => {
+      res.clearCookie('fm_oauth_bind', {
+        ...this.cookieBaseOptions(),
+        httpOnly: true,
+        path: '/api/v1/auth/oauth',
+      });
+    };
+
     if (!this.oauthService || (provider !== 'google' && provider !== 'github')) {
+      clearOAuthBindCookie();
       res.redirect(302, `${this.env.APP_URL}/auth/callback?error=OAUTH_UNAVAILABLE`);
       return;
     }
 
     const code = typeof req.query.code === 'string' ? req.query.code : '';
     const state = typeof req.query.state === 'string' ? req.query.state : '';
+    const browserBindSecret =
+      typeof req.cookies?.fm_oauth_bind === 'string' ? req.cookies.fm_oauth_bind : undefined;
 
     if (!code || !state) {
+      clearOAuthBindCookie();
       res.redirect(302, `${this.env.APP_URL}/auth/callback?error=OAUTH_CANCELLED`);
       return;
     }
@@ -239,11 +259,14 @@ export class AuthController {
         provider,
         code,
         state,
+        browserBindSecret,
         this.clientMeta(req),
       );
+      clearOAuthBindCookie();
       this.setAuthCookies(res, cookies);
       res.redirect(302, `${this.env.APP_URL}/auth/callback?status=success`);
     } catch (err) {
+      clearOAuthBindCookie();
       const codeParam = err instanceof AppError ? err.code : 'OAUTH_FAILED';
       res.redirect(302, `${this.env.APP_URL}/auth/callback?error=${encodeURIComponent(codeParam)}`);
     }

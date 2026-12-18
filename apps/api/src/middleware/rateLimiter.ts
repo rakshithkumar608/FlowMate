@@ -3,13 +3,32 @@ import rateLimit from 'express-rate-limit';
 import { RedisReply, RedisStore } from 'rate-limit-redis';
 import type { Redis } from 'ioredis';
 
+const REDIS_COMMAND_TIMEOUT_MS = 1500;
+
+async function withRedisTimeout<T>(promise: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error('Redis rate limiter command timed out')),
+          REDIS_COMMAND_TIMEOUT_MS,
+        );
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 export function createAuthRateLimiters(redis?: Redis) {
   const buildStore = (prefix: string) =>
     redis
       ? new RedisStore({
           prefix,
           sendCommand: (...args: string[]) =>
-            redis.call(args[0]!, ...args.slice(1)) as Promise<RedisReply>,
+            withRedisTimeout(redis.call(args[0]!, ...args.slice(1)) as Promise<RedisReply>),
         })
       : undefined;
 
@@ -28,6 +47,7 @@ export function createAuthRateLimiters(redis?: Redis) {
     max: 5,
     standardHeaders: true,
     legacyHeaders: false,
+    passOnStoreError: true,
     store: buildStore('rl:auth:register:'),
     handler: limitHandler,
   });
@@ -37,6 +57,7 @@ export function createAuthRateLimiters(redis?: Redis) {
     max: 10,
     standardHeaders: true,
     legacyHeaders: false,
+    passOnStoreError: true,
     store: buildStore('rl:auth:login:'),
     handler: limitHandler,
   });

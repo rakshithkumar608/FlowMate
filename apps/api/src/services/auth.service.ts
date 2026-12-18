@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { MongoClient, ObjectId } from 'mongodb';
+import type { ClientSession, MongoClient, ObjectId } from 'mongodb';
 import type {
   LoginRequest,
   RegisterRequest,
@@ -114,15 +114,25 @@ export class AuthService {
     this.emailService.assertDeliveryAvailable();
     const user = await this.userRepo.findByEmailNormalized(email.trim().toLowerCase());
     if (user && user.status === 'active' && !user.verifiedAt) {
-      await this.tokenRepo.invalidateUnusedByUser(user._id, 'email_verify');
-      const rawToken = this.tokenService.generateOpaqueToken(32);
-      await this.tokenRepo.create({
-        userId: user._id,
-        hash: this.tokenService.hashOpaqueToken(rawToken),
-        purpose: 'email_verify',
-        expiresAt: new Date(Date.now() + EMAIL_VERIFY_TTL_MS),
-      });
-      await this.emailService.sendVerificationEmail(user.email, user.name, rawToken);
+      const mongoSession = this.mongoClient.startSession();
+      try {
+        await mongoSession.withTransaction(async () => {
+          await this.tokenRepo.invalidateUnusedByUser(user._id, 'email_verify', mongoSession);
+          const rawToken = this.tokenService.generateOpaqueToken(32);
+          await this.tokenRepo.create(
+            {
+              userId: user._id,
+              hash: this.tokenService.hashOpaqueToken(rawToken),
+              purpose: 'email_verify',
+              expiresAt: new Date(Date.now() + EMAIL_VERIFY_TTL_MS),
+            },
+            mongoSession,
+          );
+          await this.emailService.sendVerificationEmail(user.email, user.name, rawToken);
+        });
+      } finally {
+        await mongoSession.endSession();
+      }
     }
     return { sent: true };
   }
@@ -138,7 +148,8 @@ export class AuthService {
       throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password.');
     }
 
-    const passwordOk = await this.tokenService.verifyPassword(user.passwordHash, input.password);
+    const expectedPasswordHash = user.passwordHash;
+    const passwordOk = await this.tokenService.verifyPassword(expectedPasswordHash, input.password);
     if (!passwordOk) {
       throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password.');
     }
@@ -155,31 +166,57 @@ export class AuthService {
       );
     }
 
-    const cookies = await this.issueSessionForUser(user._id, {
-      rememberMe: Boolean(input.rememberMe),
-      userAgent: meta.userAgent,
-      ipAddress: meta.ipAddress,
-    });
-    await this.userRepo.touchLastActive(user._id);
+    // Fence session issuance against concurrent password resets that mutate user.passwordHash
+    const mongoSession = this.mongoClient.startSession();
+    let cookies!: IssuedAuthCookies;
+    try {
+      await mongoSession.withTransaction(async () => {
+        const stillMatches = await this.userRepo.touchLastActiveIfPasswordMatches(
+          user._id,
+          expectedPasswordHash,
+          mongoSession,
+        );
+        if (!stillMatches) {
+          throw new AppError(401, 'INVALID_CREDENTIALS', 'Invalid email or password.');
+        }
+
+        cookies = await this.issueSessionForUser(user._id, {
+          rememberMe: Boolean(input.rememberMe),
+          userAgent: meta.userAgent,
+          ipAddress: meta.ipAddress,
+          mongoSession,
+        });
+      });
+    } finally {
+      await mongoSession.endSession();
+    }
 
     return { user: toUserProfileDto(user), cookies };
   }
 
   async issueSessionForUser(
     userId: ObjectId,
-    opts: { rememberMe: boolean; userAgent: string; ipAddress: string },
+    opts: {
+      rememberMe: boolean;
+      userAgent: string;
+      ipAddress: string;
+      mongoSession?: ClientSession;
+    },
   ): Promise<IssuedAuthCookies> {
     const refreshMaxAgeMs = opts.rememberMe ? THIRTY_DAYS_MS : SEVEN_DAYS_MS;
     const rawRefresh = this.tokenService.generateOpaqueToken(32);
     const csrfToken = this.tokenService.generateOpaqueToken(24);
-    const sessionDoc = await this.sessionRepo.create({
-      userId,
-      familyId: randomUUID(),
-      tokenHash: this.tokenService.hashOpaqueToken(rawRefresh),
-      userAgent: opts.userAgent,
-      ipAddress: opts.ipAddress,
-      expiresAt: new Date(Date.now() + refreshMaxAgeMs),
-    });
+    const sessionDoc = await this.sessionRepo.create(
+      {
+        userId,
+        familyId: randomUUID(),
+        tokenHash: this.tokenService.hashOpaqueToken(rawRefresh),
+        userAgent: opts.userAgent,
+        ipAddress: opts.ipAddress,
+        expiresAt: new Date(Date.now() + refreshMaxAgeMs),
+      },
+      opts.mongoSession,
+    );
 
     const accessToken = await this.tokenService.signAccessToken({
       userId: userId.toHexString(),
@@ -262,19 +299,44 @@ export class AuthService {
     await this.sessionRepo.revokeByIdForUser(sessionId, userId, 'USER_LOGOUT');
   }
 
+  async logoutWithTokens(tokens: { accessToken?: string; refreshToken?: string }): Promise<void> {
+    if (tokens.accessToken) {
+      const claims = await this.tokenService.verifyAccessToken(tokens.accessToken);
+      if (claims) {
+        await this.sessionRepo.revokeByIdForUser(claims.sessionId, claims.userId, 'USER_LOGOUT');
+        return;
+      }
+    }
+
+    if (tokens.refreshToken) {
+      const tokenHash = this.tokenService.hashOpaqueToken(tokens.refreshToken);
+      await this.sessionRepo.revokeByTokenHash(tokenHash, 'USER_LOGOUT');
+    }
+  }
+
   async forgotPassword(email: string): Promise<{ sent: true }> {
     this.emailService.assertDeliveryAvailable();
     const user = await this.userRepo.findByEmailNormalized(email.trim().toLowerCase());
     if (user && user.status === 'active') {
-      await this.tokenRepo.invalidateUnusedByUser(user._id, 'password_reset');
-      const rawToken = this.tokenService.generateOpaqueToken(32);
-      await this.tokenRepo.create({
-        userId: user._id,
-        hash: this.tokenService.hashOpaqueToken(rawToken),
-        purpose: 'password_reset',
-        expiresAt: new Date(Date.now() + PASSWORD_RESET_TTL_MS),
-      });
-      await this.emailService.sendPasswordResetEmail(user.email, user.name, rawToken);
+      const mongoSession = this.mongoClient.startSession();
+      try {
+        await mongoSession.withTransaction(async () => {
+          await this.tokenRepo.invalidateUnusedByUser(user._id, 'password_reset', mongoSession);
+          const rawToken = this.tokenService.generateOpaqueToken(32);
+          await this.tokenRepo.create(
+            {
+              userId: user._id,
+              hash: this.tokenService.hashOpaqueToken(rawToken),
+              purpose: 'password_reset',
+              expiresAt: new Date(Date.now() + PASSWORD_RESET_TTL_MS),
+            },
+            mongoSession,
+          );
+          await this.emailService.sendPasswordResetEmail(user.email, user.name, rawToken);
+        });
+      } finally {
+        await mongoSession.endSession();
+      }
     }
     return { sent: true };
   }
