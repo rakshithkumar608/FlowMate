@@ -95,6 +95,18 @@ export class UserRepository {
     );
   }
 
+  async clearUnverifiedPasswordAndVerify(
+    userId: ObjectId,
+    session?: ClientSession,
+  ): Promise<void> {
+    const now = new Date();
+    await this.col.updateOne(
+      { _id: userId, verifiedAt: null },
+      { $set: { passwordHash: null, verifiedAt: now, updatedAt: now } },
+      { session },
+    );
+  }
+
   async updatePasswordHash(
     userId: ObjectId,
     passwordHash: string,
@@ -109,5 +121,23 @@ export class UserRepository {
 
   async touchLastActive(userId: ObjectId): Promise<void> {
     await this.col.updateOne({ _id: userId }, { $set: { lastActiveAt: new Date() } });
+  }
+
+  async touchLastActiveIfPasswordMatches(
+    userId: ObjectId,
+    expectedPasswordHash: string,
+    session?: ClientSession,
+  ): Promise<boolean> {
+    const res = await this.col.updateOne(
+      {
+        _id: userId,
+        passwordHash: expectedPasswordHash,
+        status: 'active',
+        verifiedAt: { $ne: null },
+      },
+      { $set: { lastActiveAt: new Date() } },
+      { session },
+    );
+    return res.matchedCount > 0;
   }
 }
