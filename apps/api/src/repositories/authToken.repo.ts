@@ -19,25 +19,39 @@ export class AuthTokenRepository {
     this.col = db.collection<AuthTokenDocument>('authTokens');
   }
 
-  async create(input: {
-    userId: ObjectId;
-    hash: string;
-    purpose: AuthTokenPurpose;
-    expiresAt: Date;
-  }): Promise<void> {
-    await this.col.insertOne({
-      _id: new ObjectId(),
-      userId: input.userId,
-      hash: input.hash,
-      purpose: input.purpose,
-      usedAt: null,
-      expiresAt: input.expiresAt,
-      createdAt: new Date(),
-    });
+  async create(
+    input: {
+      userId: ObjectId;
+      hash: string;
+      purpose: AuthTokenPurpose;
+      expiresAt: Date;
+    },
+    session?: ClientSession,
+  ): Promise<void> {
+    await this.col.insertOne(
+      {
+        _id: new ObjectId(),
+        userId: input.userId,
+        hash: input.hash,
+        purpose: input.purpose,
+        usedAt: null,
+        expiresAt: input.expiresAt,
+        createdAt: new Date(),
+      },
+      { session },
+    );
   }
 
-  async invalidateUnusedByUser(userId: ObjectId, purpose: AuthTokenPurpose): Promise<void> {
-    await this.col.updateMany({ userId, purpose, usedAt: null }, { $set: { usedAt: new Date() } });
+  async invalidateUnusedByUser(
+    userId: ObjectId,
+    purpose: AuthTokenPurpose,
+    session?: ClientSession,
+  ): Promise<void> {
+    await this.col.updateMany(
+      { userId, purpose, usedAt: null },
+      { $set: { usedAt: new Date() } },
+      { session },
+    );
   }
 
   async consumeValidToken(

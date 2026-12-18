@@ -127,7 +127,14 @@ export class OAuthService {
           mongoSession,
         );
         if (linked) {
-          userId = linked.userId;
+          const linkedUser = await this.userRepo.findById(
+            linked.userId.toHexString(),
+            mongoSession,
+          );
+          if (!linkedUser || linkedUser.status !== 'active') {
+            throw new AppError(403, 'ACCOUNT_SUSPENDED', 'This account is suspended.');
+          }
+          userId = linkedUser._id;
           return;
         }
 

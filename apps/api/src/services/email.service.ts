@@ -47,15 +47,19 @@ export class EmailService {
     });
   }
 
+  assertDeliveryAvailable(): void {
+    if (!this.transporter && (this.env.NODE_ENV === 'production' || this.env.NODE_ENV === 'staging')) {
+      throw new AppError(
+        503,
+        'EMAIL_DELIVERY_UNAVAILABLE',
+        'SMTP email delivery is not configured.',
+      );
+    }
+  }
+
   private async send(msg: OutgoingEmailMessage): Promise<void> {
+    this.assertDeliveryAvailable();
     if (!this.transporter) {
-      if (this.env.NODE_ENV === 'production' || this.env.NODE_ENV === 'staging') {
-        throw new AppError(
-          503,
-          'EMAIL_DELIVERY_UNAVAILABLE',
-          'SMTP email delivery is not configured.',
-        );
-      }
       this.logger.warn(
         { action: 'smtp_unconfigured', recipient: msg.to, subject: msg.subject },
         'Email delivery skipped because SMTP_URL is empty',

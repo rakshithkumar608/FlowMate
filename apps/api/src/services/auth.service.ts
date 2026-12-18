@@ -9,7 +9,7 @@ import type {
 import { AppError } from '../middleware/errorHandler.js';
 import { AuthTokenRepository } from '../repositories/authToken.repo.js';
 import { SessionRepository, toSessionDto } from '../repositories/session.repo.js';
-import { toUserProfileDto, UserRepository } from '../repositories/user.repo.js';
+import { toUserProfileDto, UserDocument, UserRepository } from '../repositories/user.repo.js';
 import { EmailService } from './email.service.js';
 import { TokenService } from './token.service.js';
 
@@ -38,6 +38,7 @@ export class AuthService {
   async register(
     input: RegisterRequest,
   ): Promise<{ user: UserProfileDto; verificationRequired: true }> {
+    this.emailService.assertDeliveryAvailable();
     const emailNormalized = input.email.trim().toLowerCase();
     const existing = await this.userRepo.findByEmailNormalized(emailNormalized);
     if (existing) {
@@ -45,22 +46,43 @@ export class AuthService {
     }
 
     const passwordHash = await this.tokenService.hashPassword(input.password);
-    const created = await this.userRepo.create({
-      email: input.email.trim(),
-      emailNormalized,
-      passwordHash,
-      name: input.name.trim(),
-    });
-
     const rawVerifyToken = this.tokenService.generateOpaqueToken(32);
-    await this.tokenRepo.create({
-      userId: created._id,
-      hash: this.tokenService.hashOpaqueToken(rawVerifyToken),
-      purpose: 'email_verify',
-      expiresAt: new Date(Date.now() + EMAIL_VERIFY_TTL_MS),
-    });
+    const verifyHash = this.tokenService.hashOpaqueToken(rawVerifyToken);
 
-    await this.emailService.sendVerificationEmail(created.email, created.name, rawVerifyToken);
+    let created: UserDocument | undefined;
+    const mongoSession = this.mongoClient.startSession();
+    try {
+      await mongoSession.withTransaction(async () => {
+        created = await this.userRepo.create(
+          {
+            email: input.email.trim(),
+            emailNormalized,
+            passwordHash,
+            name: input.name.trim(),
+          },
+          mongoSession,
+        );
+
+        await this.tokenRepo.create(
+          {
+            userId: created._id,
+            hash: verifyHash,
+            purpose: 'email_verify',
+            expiresAt: new Date(Date.now() + EMAIL_VERIFY_TTL_MS),
+          },
+          mongoSession,
+        );
+
+        await this.emailService.sendVerificationEmail(created.email, created.name, rawVerifyToken);
+      });
+    } finally {
+      await mongoSession.endSession();
+    }
+
+    if (!created) {
+      throw new AppError(500, 'INTERNAL_ERROR', 'Registration did not complete.');
+    }
+
     return {
       user: toUserProfileDto(created),
       verificationRequired: true,
@@ -89,6 +111,7 @@ export class AuthService {
   }
 
   async resendVerification(email: string): Promise<{ sent: true }> {
+    this.emailService.assertDeliveryAvailable();
     const user = await this.userRepo.findByEmailNormalized(email.trim().toLowerCase());
     if (user && user.status === 'active' && !user.verifiedAt) {
       await this.tokenRepo.invalidateUnusedByUser(user._id, 'email_verify');
@@ -202,14 +225,15 @@ export class AuthService {
       throw new AppError(401, 'UNAUTHORIZED', 'Account is inactive.');
     }
 
-    const remainingMs = Math.max(session.expiresAt.getTime() - Date.now(), SEVEN_DAYS_MS);
+    // Preserve the session's original 7-day or 30-day expiry window instead of extending it indefinitely
+    const remainingMs = Math.max(session.expiresAt.getTime() - Date.now(), 0);
     const nextRefresh = this.tokenService.generateOpaqueToken(32);
     const nextCsrf = this.tokenService.generateOpaqueToken(24);
     const rotated = await this.sessionRepo.rotateTokenAtomically({
       sessionId: session._id,
       expectedTokenHash: presentedHash,
       newTokenHash: this.tokenService.hashOpaqueToken(nextRefresh),
-      newExpiresAt: new Date(Date.now() + remainingMs),
+      newExpiresAt: session.expiresAt,
     });
 
     if (!rotated) {
@@ -239,6 +263,7 @@ export class AuthService {
   }
 
   async forgotPassword(email: string): Promise<{ sent: true }> {
+    this.emailService.assertDeliveryAvailable();
     const user = await this.userRepo.findByEmailNormalized(email.trim().toLowerCase());
     if (user && user.status === 'active') {
       await this.tokenRepo.invalidateUnusedByUser(user._id, 'password_reset');
