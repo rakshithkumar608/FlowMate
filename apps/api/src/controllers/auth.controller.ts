@@ -89,8 +89,12 @@ export class AuthController {
   verifyEmail = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const payload = verifyEmailRequestSchema.parse(req.body);
-      const data = await this.authService.verifyEmail(payload.token);
-      res.status(200).json({ data, meta: { requestId: req.requestId } });
+      const result = await this.authService.verifyEmail(payload.token, this.clientMeta(req));
+      this.setAuthCookies(res, result.cookies);
+      res.status(200).json({
+        data: { verified: result.verified, user: result.user },
+        meta: { requestId: req.requestId },
+      });
     } catch (err) {
       next(err);
     }

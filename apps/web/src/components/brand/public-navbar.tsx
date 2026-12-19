@@ -6,7 +6,8 @@ import { FlowMateLogo } from './flowmate-logo';
 import Link from 'next/link';
 import { cn } from '@/lib/cn';
 import { Button } from '../ui/button';
-import { ArrowRight, Menu, X } from 'lucide-react';
+import { ArrowRight, LogOut, Menu, X } from 'lucide-react';
+import { useAuth } from '@/features/auth/auth-context';
 
 const NAV_LINKS = [
   { href: '/features', label: 'Features' },
@@ -18,6 +19,12 @@ const NAV_LINKS = [
 export function PublicNavbar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { user, isLoading, logout } = useAuth();
+
+  const handleLogout = async () => {
+    await logout();
+    setMobileOpen(false);
+  };
 
   return (
     <header className="sticky top-0 z-40 h-16 border-b border-fm-border bg-fm-surface/95 backdrop-blur">
@@ -45,15 +52,34 @@ export function PublicNavbar() {
         </nav>
 
         <div className="hidden items-center gap-3 md:flex">
-          <Button variant={'secondary'} asChild>
-            <Link href="/login">Log in</Link>
-          </Button>
-          <Button asChild>
-            <Link href={'/register'}>
-              Get Started Free
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </Button>
+          {isLoading ? (
+            <div className="h-9 w-36" aria-hidden="true" />
+          ) : user ? (
+            <>
+              <span className="inline-flex items-center gap-2 rounded-btn border border-fm-border bg-fm-bg px-3 py-1.5 text-sm font-medium text-fm-text">
+                <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-fm-emerald text-xs font-semibold text-white">
+                  {user.name.trim().charAt(0).toUpperCase() || 'U'}
+                </span>
+                {user.name}
+              </span>
+              <Button variant="secondary" onClick={handleLogout}>
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                Log out
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button variant={'secondary'} asChild>
+                <Link href="/login">Log in</Link>
+              </Button>
+              <Button asChild>
+                <Link href={'/register'}>
+                  Get Started Free
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </Button>
+            </>
+          )}
         </div>
 
         <button
@@ -87,15 +113,32 @@ export function PublicNavbar() {
             ))}
           </nav>
           <div className="mt-4 flex flex-col gap-2">
-            <Button variant="secondary" asChild>
-              <Link href="/login">Log in</Link>
-            </Button>
-            <Button asChild>
-              <Link href="/register">
-                Get Started Free
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </Button>
+            {isLoading ? null : user ? (
+              <>
+                <div className="flex items-center gap-2 rounded-btn border border-fm-border bg-fm-bg px-3 py-2 text-sm font-medium text-fm-text">
+                  <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-fm-emerald text-xs font-semibold text-white">
+                    {user.name.trim().charAt(0).toUpperCase() || 'U'}
+                  </span>
+                  {user.name}
+                </div>
+                <Button variant="secondary" onClick={handleLogout}>
+                  <LogOut className="h-4 w-4" aria-hidden="true" />
+                  Log out
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="secondary" asChild>
+                  <Link href="/login">Log in</Link>
+                </Button>
+                <Button asChild>
+                  <Link href="/register">
+                    Get Started Free
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </Button>
+              </>
+            )}
           </div>
         </div>
       )}

@@ -45,6 +45,94 @@ paths:
       responses:
         '200':
           description: Public platform capability catalog
+  /auth/capabilities:
+    get:
+      summary: Query enabled OAuth providers and SMTP status
+      responses:
+        '200':
+          description: Auth capability flags
+  /auth/register:
+    post:
+      summary: Register a user with Argon2id password hash and email verification token
+      responses:
+        '201':
+          description: Account created, email verification required
+        '409':
+          description: Normalized email already registered
+  /auth/verify-email:
+    post:
+      summary: Verify user email address using single-use token
+      responses:
+        '200':
+          description: Email verified
+  /auth/resend-verification:
+    post:
+      summary: Issue fresh verification email for unverified active account
+      responses:
+        '200':
+          description: Generic confirmation
+  /auth/login:
+    post:
+      summary: Authenticate user and issue HttpOnly session cookies + CSRF cookie
+      responses:
+        '200':
+          description: Authenticated session created
+        '401':
+          description: Invalid credentials
+        '403':
+          description: Email not verified or suspended
+  /auth/refresh:
+    post:
+      summary: Rotate refresh token and detect token reuse across session family
+      responses:
+        '200':
+          description: Rotated access/refresh cookies
+        '401':
+          description: Missing, expired, or replayed token
+  /auth/logout:
+    post:
+      summary: Revoke current session and clear cookies
+      responses:
+        '204':
+          description: Logged out
+  /auth/forgot-password:
+    post:
+      summary: Request password reset email (enumeration-safe)
+      responses:
+        '200':
+          description: Generic confirmation
+  /auth/reset-password:
+    post:
+      summary: Consume reset token, update password hash, and revoke all sessions
+      responses:
+        '200':
+          description: Password reset
+  /auth/me:
+    get:
+      summary: Return current authenticated user profile
+      responses:
+        '200':
+          description: User profile DTO
+  /auth/sessions:
+    get:
+      summary: List active user sessions
+      responses:
+        '200':
+          description: Session list
+  /auth/sessions/{id}:
+    delete:
+      summary: Revoke one owned active session
+      responses:
+        '204':
+          description: Session revoked
+  /auth/oauth/{provider}/start:
+    get:
+      summary: Begin Google or GitHub OAuth2 PKCE redirect flow
+      responses:
+        '302':
+          description: Redirect to provider
+        '503':
+          description: Provider unconfigured
 components:
   schemas:
     Meta:
