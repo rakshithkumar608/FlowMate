@@ -97,6 +97,75 @@
           ]
         }
       ]
+    },
+    {
+      "name": "03 - Auth",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const csrf = pm.cookies.get('fm_csrf');",
+              "if (csrf) { pm.request.headers.upsert({ key: 'X-CSRF-Token', value: decodeURIComponent(csrf) }); }"
+            ]
+          }
+        }
+      ],
+      "item": [
+        {
+          "name": "Auth Capabilities",
+          "request": { "method": "GET", "url": "{{baseUrl}}/auth/capabilities" }
+        },
+        {
+          "name": "Register User",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Tester\",\n  \"email\": \"tester@example.com\",\n  \"password\": \"StrongPassword123!\",\n  \"acceptTerms\": true\n}"
+            }
+          }
+        },
+        {
+          "name": "Verify Email",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/verify-email",
+            "body": { "mode": "raw", "raw": "{\n  \"token\": \"PASTE_TOKEN_FROM_INBOX\"\n}" }
+          }
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"tester@example.com\",\n  \"password\": \"StrongPassword123!\",\n  \"rememberMe\": false\n}"
+            }
+          }
+        },
+        {
+          "name": "Get Current User (/auth/me)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" }
+        },
+        {
+          "name": "Refresh Session",
+          "request": { "method": "POST", "url": "{{baseUrl}}/auth/refresh" }
+        },
+        {
+          "name": "List Sessions",
+          "request": { "method": "GET", "url": "{{baseUrl}}/auth/sessions" }
+        },
+        {
+          "name": "Logout",
+          "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout" }
+        }
+      ]
     }
   ]
 }

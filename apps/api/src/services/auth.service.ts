@@ -89,9 +89,14 @@ export class AuthService {
     };
   }
 
-  async verifyEmail(rawToken: string): Promise<{ verified: true }> {
+  async verifyEmail(
+    rawToken: string,
+    meta: { userAgent: string; ipAddress: string } = { userAgent: 'unknown', ipAddress: 'unknown' },
+  ): Promise<{ verified: true; user: UserProfileDto; cookies: IssuedAuthCookies }> {
     const tokenHash = this.tokenService.hashOpaqueToken(rawToken);
     const session = this.mongoClient.startSession();
+    let verifiedUser!: UserDocument;
+    let cookies!: IssuedAuthCookies;
     try {
       await session.withTransaction(async () => {
         const consumed = await this.tokenRepo.consumeValidToken(tokenHash, 'email_verify', session);
@@ -103,11 +108,22 @@ export class AuthService {
           );
         }
         await this.userRepo.markVerified(consumed.userId, session);
+        const user = await this.userRepo.findById(consumed.userId.toHexString(), session);
+        if (!user || user.status !== 'active') {
+          throw new AppError(403, 'ACCOUNT_SUSPENDED', 'This account has been suspended.');
+        }
+        verifiedUser = user;
+        cookies = await this.issueSessionForUser(user._id, {
+          rememberMe: false,
+          userAgent: meta.userAgent,
+          ipAddress: meta.ipAddress,
+          mongoSession: session,
+        });
       });
     } finally {
       await session.endSession();
     }
-    return { verified: true };
+    return { verified: true, user: toUserProfileDto(verifiedUser), cookies };
   }
 
   async resendVerification(email: string): Promise<{ sent: true }> {

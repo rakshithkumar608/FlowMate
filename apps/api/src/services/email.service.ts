@@ -60,10 +60,17 @@ export class EmailService {
   private async send(msg: OutgoingEmailMessage): Promise<void> {
     this.assertDeliveryAvailable();
     if (!this.transporter) {
-      this.logger.warn(
-        { action: 'smtp_unconfigured', recipient: msg.to, subject: msg.subject },
-        'Email delivery skipped because SMTP_URL is empty',
-      );
+      if (this.env.NODE_ENV === 'development') {
+        this.logger.warn(
+          { action: 'smtp_unconfigured', recipient: msg.to, subject: msg.subject, body: msg.text },
+          'SMTP_URL is empty — logging email content for local development only',
+        );
+      } else {
+        this.logger.warn(
+          { action: 'smtp_unconfigured', recipient: msg.to, subject: msg.subject },
+          'Email delivery skipped because SMTP_URL is empty',
+        );
+      }
       return;
     }
 
