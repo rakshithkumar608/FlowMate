@@ -1,6 +1,12 @@
 import { Db } from 'mongodb';
 
-export const migration0001 = {
+export interface MigrationDefinition {
+  id: string;
+  description: string;
+  up(db: Db): Promise<void>;
+}
+
+export const migration0001: MigrationDefinition = {
   id: '0001_init_migrations_collection',
   description: 'Verify MongoDB Replica Set capability and initialize _migrations collection',
   async up(db: Db): Promise<void> {
