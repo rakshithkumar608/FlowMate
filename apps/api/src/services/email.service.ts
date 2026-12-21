@@ -37,6 +37,22 @@ export class EmailService {
     });
   }
 
+  async sendInvitationEmail(
+    to: string,
+    workspaceName: string,
+    inviterName: string,
+    role: string,
+    rawToken: string,
+  ): Promise<void> {
+    const acceptUrl = `${this.env.APP_URL}/invitations/accept?token=${encodeURIComponent(rawToken)}`;
+    await this.send({
+      to,
+      subject: `You're invited to join ${workspaceName} on FlowMate`,
+      text: `${inviterName} invited you to join ${workspaceName} as ${role}.\n\nAccept your invitation:\n${acceptUrl}\n\nThis invitation expires in 7 days.`,
+      html: `<p>${escapeHtml(inviterName)} invited you to join <strong>${escapeHtml(workspaceName)}</strong> as <strong>${escapeHtml(role)}</strong>.</p><p><a href="${acceptUrl}">Accept Invitation</a></p><p>This invitation expires in 7 days.</p>`,
+    });
+  }
+
   async sendPasswordResetEmail(to: string, name: string, rawToken: string): Promise<void> {
     const resetUrl = `${this.env.APP_URL}/reset-password?token=${encodeURIComponent(rawToken)}`;
     await this.send({
