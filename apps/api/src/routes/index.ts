@@ -5,20 +5,34 @@ import type { Logger } from 'pino';
 import type { Transporter } from 'nodemailer';
 import type { ServerEnv } from '@flowmate/config';
 import { AuthController } from '../controllers/auth.controller.js';
+import { NotificationController } from '../controllers/notification.controller.js';
+import { TeamController } from '../controllers/team.controller.js';
+import { WorkspaceController } from '../controllers/workspace.controller.js';
 import { createAuthenticateMiddleware } from '../middleware/authenticate.js';
+import { createResolveWorkspaceMiddleware } from '../middleware/resolveWorkspace.js';
+import { AuditRepository } from '../repositories/audit.repo.js';
 import { AuthTokenRepository } from '../repositories/authToken.repo.js';
+import { InvitationRepository } from '../repositories/invitation.repo.js';
+import { MembershipRepository } from '../repositories/membership.repo.js';
+import { NotificationRepository } from '../repositories/notification.repo.js';
 import { OAuthAccountRepository } from '../repositories/oauthAccount.repo.js';
 import { SessionRepository } from '../repositories/session.repo.js';
 import { UserRepository } from '../repositories/user.repo.js';
+import { WorkspaceRepository } from '../repositories/workspace.repo.js';
 import { AuthService } from '../services/auth.service.js';
 import { CapabilitiesService } from '../services/capabilities.service.js';
 import { EmailService } from '../services/email.service.js';
+import { InvitationService } from '../services/invitation.service.js';
+import { NotificationService } from '../services/notification.service.js';
 import { OAuthService } from '../services/oauth.service.js';
 import { PlansService } from '../services/plans.service.js';
+import { SearchService } from '../services/search.service.js';
 import { TokenService } from '../services/token.service.js';
+import { WorkspaceService } from '../services/workspace.service.js';
 import { createAuthRouter } from './auth.routes.js';
 import { createHealthRouter, HealthDependencies } from './health.routes.js';
 import { createPublicRouter } from './public.routes.js';
+import { createWorkspaceRouter } from './workspace.routes.js';
 
 export interface ApiDependencies {
   env: ServerEnv;
@@ -65,8 +79,50 @@ export function createApiV1Router({
   const authenticate = createAuthenticateMiddleware(tokenService, sessionRepo, userRepo);
   const authController = new AuthController(env, authService, oauthService);
 
+  const workspaceRepo = new WorkspaceRepository(db);
+  const membershipRepo = new MembershipRepository(db);
+  const invitationRepo = new InvitationRepository(db);
+  const notificationRepo = new NotificationRepository(db);
+  const auditRepo = new AuditRepository(db);
+
+  const workspaceService = new WorkspaceService(
+    mongoClient,
+    workspaceRepo,
+    membershipRepo,
+    auditRepo,
+  );
+  const invitationService = new InvitationService(
+    mongoClient,
+    workspaceRepo,
+    membershipRepo,
+    invitationRepo,
+    notificationRepo,
+    auditRepo,
+    userRepo,
+    tokenService,
+    emailService,
+  );
+  const notificationService = new NotificationService(notificationRepo);
+  const searchService = new SearchService(db);
+
+  const resolveWorkspace = createResolveWorkspaceMiddleware(workspaceRepo, membershipRepo);
+  const workspaceController = new WorkspaceController(workspaceService, searchService);
+  const teamController = new TeamController(invitationService);
+  const notificationController = new NotificationController(notificationService);
+
   router.use('/health', createHealthRouter(healthDeps));
   router.use('/', createPublicRouter(plansService, capabilitiesService));
   router.use('/auth', createAuthRouter(authController, authenticate, env, redisClient));
+  router.use(
+    '/',
+    createWorkspaceRouter({
+      env,
+      authenticate,
+      resolveWorkspace,
+      workspaceController,
+      teamController,
+      notificationController,
+    }),
+  );
   return router;
 }

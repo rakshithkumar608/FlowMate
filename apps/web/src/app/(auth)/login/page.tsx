@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -16,13 +16,25 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/features/auth/auth-context';
 import { OAuthButtons } from '@/features/auth/oauth-buttons';
+import { resolvePostAuthRoute } from '@/features/auth/post-auth-redirect';
 
 export default function LoginPage() {
   const router = useRouter();
-  const { refetchUser } = useAuth();
+  const { user, isLoading, refetchUser } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [needsVerifyEmail, setNeedsVerifyEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isLoading || !user) return;
+    let active = true;
+    resolvePostAuthRoute().then((target) => {
+      if (active) router.replace(target);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isLoading, user, router]);
 
   const {
     register,
@@ -42,7 +54,8 @@ export default function LoginPage() {
         body: JSON.stringify(values),
       });
       await refetchUser();
-      router.replace('/');
+      const target = await resolvePostAuthRoute();
+      router.replace(target);
     } catch (err) {
       if (err instanceof ApiClientError) {
         setServerError(err.message);

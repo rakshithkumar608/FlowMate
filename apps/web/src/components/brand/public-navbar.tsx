@@ -2,12 +2,15 @@
 
 import { usePathname } from 'next/navigation';
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import type { WorkspaceSummaryDto } from '@flowmate/contracts';
 import { FlowMateLogo } from './flowmate-logo';
 import Link from 'next/link';
 import { cn } from '@/lib/cn';
 import { Button } from '../ui/button';
 import { ArrowRight, LogOut, Menu, X } from 'lucide-react';
 import { useAuth } from '@/features/auth/auth-context';
+import { apiFetch } from '@/lib/api-client';
 
 const NAV_LINKS = [
   { href: '/features', label: 'Features' },
@@ -20,6 +23,19 @@ export function PublicNavbar() {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user, isLoading, logout } = useAuth();
+
+  const { data: workspaces } = useQuery({
+    queryKey: ['workspaces'],
+    queryFn: async () => {
+      const res = await apiFetch<{ data: WorkspaceSummaryDto[] }>('/workspaces');
+      return res.data;
+    },
+    enabled: Boolean(user),
+  });
+
+  const workspaceHref = workspaces?.[0]?.slug
+    ? `/w/${workspaces[0].slug}/dashboard`
+    : '/onboarding/workspace';
 
   const handleLogout = async () => {
     await logout();
@@ -56,6 +72,12 @@ export function PublicNavbar() {
             <div className="h-9 w-36" aria-hidden="true" />
           ) : user ? (
             <>
+              <Button asChild>
+                <Link href={workspaceHref}>
+                  Open Workspace
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </Button>
               <span className="inline-flex items-center gap-2 rounded-btn border border-fm-border bg-fm-bg px-3 py-1.5 text-sm font-medium text-fm-text">
                 <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-fm-emerald text-xs font-semibold text-white">
                   {user.name.trim().charAt(0).toUpperCase() || 'U'}
@@ -115,6 +137,12 @@ export function PublicNavbar() {
           <div className="mt-4 flex flex-col gap-2">
             {isLoading ? null : user ? (
               <>
+                <Button asChild>
+                  <Link href={workspaceHref} onClick={() => setMobileOpen(false)}>
+                    Open Workspace
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </Button>
                 <div className="flex items-center gap-2 rounded-btn border border-fm-border bg-fm-bg px-3 py-2 text-sm font-medium text-fm-text">
                   <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-fm-emerald text-xs font-semibold text-white">
                     {user.name.trim().charAt(0).toUpperCase() || 'U'}

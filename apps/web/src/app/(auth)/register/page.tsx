@@ -1,7 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -25,7 +26,9 @@ import { IntegrationIcon } from '@/components/brand/integration-icons';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { useAuth } from '@/features/auth/auth-context';
 import { OAuthButtons } from '@/features/auth/oauth-buttons';
+import { resolvePostAuthRoute } from '@/features/auth/post-auth-redirect';
 
 const registerFormSchema = z.object({
   name: z.string().trim().min(2, 'Full name is required').max(100),
@@ -44,10 +47,23 @@ const registerFormSchema = z.object({
 type RegisterFormValues = z.infer<typeof registerFormSchema>;
 
 export default function RegisterPage() {
+  const router = useRouter();
+  const { user, isLoading } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [registeredEmail, setRegisteredEmail] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (isLoading || !user) return;
+    let active = true;
+    resolvePostAuthRoute().then((target) => {
+      if (active) router.replace(target);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isLoading, user, router]);
 
   const {
     register,

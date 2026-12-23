@@ -11,6 +11,7 @@ import { FlowMateLogo } from '@/components/brand/flowmate-logo';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { resolvePostAuthRoute } from '@/features/auth/post-auth-redirect';
 
 function VerifyEmailInner() {
   const router = useRouter();
@@ -37,10 +38,11 @@ function VerifyEmailInner() {
       method: 'POST',
       body: JSON.stringify({ token }),
     })
-      .then((res) => {
+      .then(async (res) => {
         queryClient.setQueryData(['auth', 'me'], res.data.user);
         setStatus('verified');
-        router.replace('/');
+        const target = await resolvePostAuthRoute();
+        router.replace(target);
       })
       .catch((err) => {
         setStatus('error');
