@@ -166,6 +166,45 @@
           "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout" }
         }
       ]
+    },
+    {
+      "name": "04 - Tenancy & Workspaces",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const csrf = pm.cookies.get('fm_csrf');",
+              "if (csrf) { pm.request.headers.upsert({ key: 'X-CSRF-Token', value: decodeURIComponent(csrf) }); }"
+            ]
+          }
+        }
+      ],
+      "item": [
+        { "name": "List Workspaces", "request": { "method": "GET", "url": "{{baseUrl}}/workspaces" } },
+        { "name": "Check Slug", "request": { "method": "GET", "url": "{{baseUrl}}/workspaces/check-slug?slug=acme-ops" } },
+        {
+          "name": "Create Workspace",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/workspaces",
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Acme Ops\",\n  \"slug\": \"acme-ops\"\n}" }
+          }
+        },
+        { "name": "Get Workspace", "request": { "method": "GET", "url": "{{baseUrl}}/workspaces/{{workspaceId}}" } },
+        { "name": "List Members", "request": { "method": "GET", "url": "{{baseUrl}}/workspaces/{{workspaceId}}/members" } },
+        {
+          "name": "Invite Teammate",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/workspaces/{{workspaceId}}/invitations",
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"teammate@example.com\",\n  \"role\": \"editor\"\n}" }
+          }
+        },
+        { "name": "List Notifications", "request": { "method": "GET", "url": "{{baseUrl}}/workspaces/{{workspaceId}}/notifications" } }
+      ]
     }
   ]
 }

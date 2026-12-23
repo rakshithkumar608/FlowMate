@@ -133,6 +133,94 @@ paths:
           description: Redirect to provider
         '503':
           description: Provider unconfigured
+  /workspaces:
+    get:
+      summary: List workspaces for authenticated user
+      responses:
+        '200': { description: Workspace summaries }
+    post:
+      summary: Create workspace and owner membership atomically
+      responses:
+        '201': { description: Workspace created }
+        '409': { description: Slug already taken }
+  /workspaces/check-slug:
+    get:
+      summary: Check workspace slug availability
+      responses:
+        '200': { description: Availability boolean }
+  /workspaces/{wid}:
+    get:
+      summary: Get workspace details and live quota counts
+      responses:
+        '200': { description: Workspace DTO }
+        '404': { description: Missing or hidden tenant }
+  /workspaces/{wid}/settings:
+    patch:
+      summary: Update workspace settings (requires team:manage)
+      responses:
+        '200': { description: Updated workspace DTO }
+        '403': { description: Insufficient capability }
+  /workspaces/{wid}/search:
+    get:
+      summary: Workspace-scoped search across workflows, executions, templates
+      responses:
+        '200': { description: Search results }
+  /workspaces/{wid}/members:
+    get:
+      summary: List workspace members
+      responses:
+        '200': { description: Membership list }
+  /workspaces/{wid}/members/{id}:
+    patch:
+      summary: Update member role or capabilities
+      responses:
+        '200': { description: Updated membership }
+        '409': { description: Last owner required }
+    delete:
+      summary: Remove member from workspace
+      responses:
+        '204': { description: Removed }
+        '409': { description: Last owner required }
+  /workspaces/{wid}/invitations:
+    get:
+      summary: List pending invitations
+      responses:
+        '200': { description: Invitation list }
+    post:
+      summary: Invite teammate by email (sends real SMTP invitation)
+      responses:
+        '201': { description: Invitation created }
+  /workspaces/{wid}/invitations/{id}/resend:
+    post:
+      summary: Rotate token and resend invitation email
+      responses:
+        '200': { description: Invitation resent }
+  /workspaces/{wid}/invitations/{id}:
+    delete:
+      summary: Revoke pending invitation
+      responses:
+        '204': { description: Revoked }
+  /invitations/accept:
+    post:
+      summary: Accept invitation bound to verified email
+      responses:
+        '200': { description: Joined workspace }
+        '403': { description: Email mismatch or unverified }
+  /workspaces/{wid}/notifications:
+    get:
+      summary: List notifications and unread count
+      responses:
+        '200': { description: Notifications }
+  /workspaces/{wid}/notifications/{id}:
+    patch:
+      summary: Mark notification read
+      responses:
+        '200': { description: Marked read }
+  /workspaces/{wid}/notifications/read-all:
+    post:
+      summary: Mark all notifications read
+      responses:
+        '200': { description: All marked read }
 components:
   schemas:
     Meta:
