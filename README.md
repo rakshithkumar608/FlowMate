@@ -1,135 +1,202 @@
 <div align="center">
 
-# FlowMate
+# ⚡ FlowMate
 
-### Visual Workflow Automation & Reliable Execution
+### Deterministic Workflow Automation With Safe Checkpoint Recovery
 
-**Build. Automate. Execute. Recover.**
+**Build. Inspect. Fail Safely. Resume Without Duplicates.**
 
-![Status](https://img.shields.io/badge/Status-In_Development-D29922?style=flat-square)
+[![Status](https://img.shields.io/badge/Status-Active_Development_(v0.1)-059669?style=flat-square)](ROADMAP.md)
+[![CI](https://img.shields.io/badge/CI-GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)](.github/workflows)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-059669?style=flat-square)](LICENSE)
-![Stack](https://img.shields.io/badge/Stack-MENN-059669?style=flat-square)
 
-[Features](#planned-capabilities) · [Architecture](#architecture) · [Technology Stack](#technology-stack) · [Getting Started](#getting-started) · [License](#license)
+[Why FlowMate](#-why-flowmate) · [Architecture](#-architecture) · [Roadmap](#-roadmap) · [Tech Stack](#-tech-stack) · [Getting Started](#-getting-started) · [Contributing](#-contributing)
 
 </div>
 
 ---
 
-FlowMate is a proposed multi-tenant workflow automation platform built with MongoDB, Express, Next.js and Node.js. Its focus is visual automation, inspectable execution and safe failure recovery.
+**FlowMate** is a multi-tenant workflow automation platform built with **MongoDB, Express, Next.js, and Node.js (MENN)**.
 
-> Status: Planning / pre-implementation. UI mockups and engineering specifications are available; runtime features are not yet implemented.
+Most automation tools make it easy to build workflows—until a step fails in production. Retrying often re-runs completed steps and causes **duplicate emails, duplicate database inserts, or duplicate alerts**. FlowMate is engineered around one sharp promise:
 
-## Planned capabilities
+> **Every workflow version is immutable, every step writes a durable checkpoint, and failed runs resume from the exact failed step—without blindly repeating completed side effects.**
 
-- Visual workflow studio with versioned triggers, actions and logic nodes.
-- Manual, scheduled and webhook execution; durable checkpoints, retries and recovery.
-- Live execution monitoring, redacted logs and analytics.
-- Provider integrations, encrypted credentials, reusable templates and declarative custom nodes.
-- Human approvals, workspace roles, invitations and audit history.
-- Usage metering, quotas and subscription management.
+---
 
-## Architecture
+## 🎯 Why FlowMate
+
+| Problem in Typical Tools | FlowMate's Approach |
+|---|---|
+| Retrying a failed run re-executes earlier steps | **Safe Checkpoint Resume** creates a linked recovery run reusing saved step outputs |
+| Ambiguous crashes can double-send emails or API calls | **Effect Intent Ledger** marks mid-crash calls as `Uncertain` and requires explicit confirmation before retry |
+| Live edits silently break or mutate running workflows | **Immutable `workflowVersions`** with SHA-256 checksums, pinned per run, plus optimistic draft locking (`409`) |
+| Messy debugging and silent failures | **Inspectable step timeline** with redacted inputs/outputs, structured error codes, and version diffs |
+| Unsafe expressions or arbitrary code in the API | **Restricted tokenizer** (`{{nodes.<id>.output.<path>}}`) — zero `eval`, prototype-pollution blocked |
+| Weak tenant isolation | **Mandatory `TenantRepository` scoping**, `404` cross-tenant concealment, RBAC capabilities, ACID transactions |
+
+---
+
+## 🏗 Architecture
 
 ```mermaid
-flowchart TD
-  Web[Next.js web] --> API[Express API]
-  API --> DB[(MongoDB)]
-  DB --> Outbox[Outbox dispatcher]
-  Outbox --> Queue[Redis / BullMQ]
-  Queue --> Worker[Node.js worker]
-  Worker --> Providers[External services]
-  Worker --> DB
-  DB --> Events[Event publisher]
-  Events --> Socket[Socket.IO]
+flowchart LR
+  Web["Next.js Web (apps/web)"] -->|"Same-origin /api/v1"| API["Express API (apps/api)"]
+  API -->|"ACID Transactions"| DB[("MongoDB Replica Set")]
+  DB --> Outbox["Transactional Outbox"]
+  Outbox --> Queue["Redis / BullMQ"]
+  Queue --> Worker["Node.js Worker (apps/worker)"]
+  Worker --> Providers["External Services"]
+  Worker -->|"Checkpoints & Events"| DB
+  DB --> Events["Event Publisher"]
+  Events --> Socket["Socket.IO"]
   Socket --> Web
 ```
 
-## Technology stack
+### Monorepo Layout
 
-### Frontend
+```text
+FlowMate/
+├── apps/
+│   ├── web/              # Next.js App Router UI (public site, auth, onboarding, AppShell)
+│   ├── api/              # Express REST API (auth, tenancy, RBAC, workflows, webhooks)
+│   └── worker/           # Background execution engine, BullMQ processors & outbox dispatcher
+├── packages/
+│   ├── contracts/        # Shared Zod schemas, DTOs, RBAC matrix & API envelopes
+│   ├── config/           # Environment parsing & runtime limits
+│   ├── engine/           # DAG validator (Kahn's sort), expression parser & state machine
+│   └── nodes/            # Versioned node registry & provider adapters
+├── scripts/
+│   └── migrations/       # Idempotent MongoDB schema & index migrations (0001–0006+)
+├── docs/
+│   ├── FlowMate_Blueprint.md
+│   ├── openapi.yaml
+│   ├── phases/           # Detailed per-phase engineering specs
+│   └── postman/          # Importable Postman collection & local environment
+└── tests/
+    └── e2e/              # Playwright end-to-end & accessibility tests
+```
 
-![Frontend](https://skillicons.dev/icons?i=nextjs,react,ts,tailwind&theme=light)
+---
 
-### Backend
+## 🗺 Roadmap
 
-![Backend](https://skillicons.dev/icons?i=nodejs,express&theme=light)
+FlowMate focuses on shipping a **rock-solid, recoverable execution core first**—pausing billing, marketplaces, and extra integrations until the core loop is unbeatable.
 
-### Database & infrastructure
+### ✅ Completed Foundation
+- **Phase 01 — Monorepo & Infrastructure:** pnpm workspaces, strict TypeScript, ESLint, Vitest, GitHub Actions CI, MongoDB RS + Redis health probes.
+- **Phase 02 — Public Site & Design System:** White-and-emerald UI kit, landing page, `/features`, `/pricing`, `/docs`, `/status` backed by real MongoDB plan data.
+- **Phase 03 — Identity & Auth:** Argon2id hashing, email verification (auto-login → workspace), rotating refresh cookies with replay-family revocation, CSRF, browser-bound Google/GitHub OAuth PKCE.
+- **Phase 04 — Multi-Tenant Workspaces & AppShell:** Transactional workspace creation, slug validation, verified-email invitations, RBAC (`owner`/`admin`/`editor`/`viewer`), notifications, audit log, 4-step onboarding, and canonical 240px/64px `AppShell`.
 
-![Database & infrastructure](https://skillicons.dev/icons?i=mongodb,redis&theme=light)
+### 🔨 v0.1 — The Killer Core *(Current Focus)*
+- **Phase 05 — Node Registry, DAG Validator & Workflow Persistence** *(Next)*
+- **Phase 06 — Visual Workflow Studio (`@xyflow/react`) & Version Diff Viewer**
+- **Phase 07 — Durable Runtime Engine, Transactional Outbox & BullMQ Worker**
+- **Safe Checkpoint Resume** *(pulled forward from Phase 11)*: inspect failed/uncertain steps, edit input overrides, and resume from the exact node without duplicate effects.
 
-### Development & testing
+### 🔜 v0.2 — Real Triggers & Core Integrations
+- Signed HMAC **Webhook** trigger & **Cron Schedule** trigger
+- Encrypted Credentials Vault (AES-GCM envelope encryption)
+- Real SSRF-safe **HTTP**, **MongoDB**, **Email / Slack** adapters
 
-![Development & testing](https://skillicons.dev/icons?i=pnpm,githubactions,postman,git&theme=light)
+### 🚀 v1.0 — Launch & Differentiate
+- **Zero-risk Simulation / Dry-Run mode** (zero production side effects)
+- **Interactive "Break It & Resume" public sandbox** (try recovery in 20 seconds without signing up)
+- **One-command self-hosting** (`docker compose up` alongside Windows no-Docker dev support)
+- Git-friendly workflow JSON export/import (visual coordinates separated from logic)
 
-### Workflow & real-time
+> *Deferred until after v1.0 core launch:* Billing/Stripe/Razorpay, public template marketplace, declarative custom nodes editor, advanced analytics charts, TOTP MFA, and additional OAuth providers (GitHub, Google Sheets, Notion, Discord).
 
-![React Flow](https://img.shields.io/badge/React%20Flow-334155?style=flat-square) ![BullMQ](https://img.shields.io/badge/BullMQ-334155?style=flat-square) ![Socket.IO](https://img.shields.io/badge/Socket.IO-334155?style=flat-square) ![Zod](https://img.shields.io/badge/Zod-334155?style=flat-square) ![shadcn/ui](https://img.shields.io/badge/shadcn%2Fui-334155?style=flat-square)
+See [ROADMAP.md](ROADMAP.md) for the full checklist.
 
-### Testing
+---
 
-![Playwright](https://img.shields.io/badge/Playwright-334155?style=flat-square) ![Newman](https://img.shields.io/badge/Newman-334155?style=flat-square)
+## 🛠 Tech Stack
+
+<p align="left">
+  <img src="https://skillicons.dev/icons?i=nextjs,react,ts,tailwind,nodejs,express,mongodb,redis,pnpm,githubactions,postman,git&theme=light" alt="Tech Stack" />
+</p>
 
 | Layer | Technology |
 |---|---|
-| Web | Next.js, TypeScript, Tailwind, shadcn/ui, React Flow |
-| API | Express, Node.js, Zod |
-| Storage | MongoDB replica set, object storage |
-| Runtime | Redis, BullMQ, custom graph engine |
-| Live updates | Socket.IO |
-| Testing | Unit, integration, Postman/Newman, Playwright |
-| Repository | pnpm workspaces, GitHub Actions |
+| **Frontend** | Next.js 15 (App Router), React 19, TypeScript, Tailwind CSS, React Flow (`@xyflow/react`), TanStack Query, React Hook Form, `cmdk` |
+| **API** | Express, Node.js, Zod, Argon2id, `jose` (JWT), `express-rate-limit` + Redis store, Nodemailer, Pino |
+| **Data & Queue** | MongoDB Replica Set (ACID transactions), Redis, BullMQ, Transactional Outbox |
+| **Real-Time** | Socket.IO + Redis adapter *(planned in Execution Centre phase)* |
+| **Testing & Docs** | Vitest (unit & real Mongo/Redis integration), Supertest, Playwright + Axe, OpenAPI 3.1, Postman |
 
-## Repository layout (planned)
+---
 
-```text
-apps/web
-apps/api
-apps/worker
-packages/contracts
-packages/engine
-packages/nodes
-packages/config
-tests/e2e
-docs/phases
-docs/ui-references
-infra
-scripts
-```
+## 🚀 Getting Started
 
-## Getting started
+### Prerequisites
+- **Node.js** LTS (`>= 20`)
+- **pnpm** (`>= 9`)
+- **MongoDB Replica Set** (MongoDB Atlas M0 free tier or local replica set — required for ACID transactions)
+- **Redis** (local WSL2 `redis-server` on Windows or managed Redis)
+- *(Optional)* SMTP credentials for live verification/invitation emails (in `development` mode, links are logged to the `dev:api` terminal if `SMTP_URL` is empty)
 
-Currently, clone your repository and read `docs/FlowMate_Blueprint.md` (or the blueprint at its existing location). Review the UI references and generate the implementation phases before scaffolding the applications.
+### Local Setup
 
-After the foundation phase, install a supported Node.js LTS release, pnpm, Git, MongoDB replica set and BullMQ-compatible Redis. Windows users may use managed MongoDB and Redis without Docker. Copy `.env.example` to `.env` and configure local secrets. Never commit `.env`.
-
-The following commands are **planned**, not available until the corresponding scripts are implemented:
-
-```sh
+```powershell
+# 1. Clone and install dependencies
+git clone https://github.com/rakshithkumar608/FlowMate.git
+cd FlowMate
 pnpm install
+
+# 2. Configure environment variables (never commit .env)
+Copy-Item .env.example .env
+
+# 3. On Windows with WSL2 Redis, keep Redis alive in a separate terminal:
+wsl -e bash -lc "sudo service redis-server start && redis-cli ping && sleep infinity"
+
+# 4. Run MongoDB migrations
 pnpm db:migrate
+
+# 5. Start API (4000), Web (3000), and Worker
 pnpm dev
-pnpm lint
-pnpm typecheck
-pnpm test
-pnpm test:integration
-pnpm test:e2e
-pnpm build
 ```
 
-## Engineering rules
+### Verification Commands
 
-Use actual APIs and persisted data. Mock data is restricted to labelled demonstrations, simulations and tests. Enforce workspace authorization on every request and subscription. Never expose credentials in client bundles or logs. Pin published workflow versions and preserve execution history. Test provider integrations with authorized test accounts before enabling production use.
+```powershell
+pnpm --filter "./packages/*" build   # Build shared packages
+pnpm lint                            # ESLint across all workspace projects
+pnpm typecheck                       # Strict TypeScript checks
+pnpm test                            # Fast unit tests
+pnpm test:integration                # Integration tests against real MongoDB RS + Redis
+pnpm build                           # Full production build
+```
 
-## Testing
+---
 
-Each phase must include positive and negative API cases, authorization tests, persistence checks and relevant UI tests. Test retry, duplicate events, worker interruption, approval races and quota enforcement. Postman collections and OpenAPI contracts will be added during implementation. CI must not be treated as proof of functionality before application tests exist.
+## 🔐 Security & Engineering Rules
 
-## Documentation
+- **Zero fake data:** Production UI reads exclusively from real MongoDB/API state; mock data is limited to explicitly labelled demos, simulations, and tests.
+- **No secrets in Git:** `.env` is gitignored; credentials and tokens are stored encrypted/hashed server-side and redacted in logs.
+- **Honest capabilities:** Unavailable integrations fail closed (`503`) rather than pretending to succeed.
+- **Branch protection:** All changes go through feature branches, passing CI, and squash-merged PRs to `main`.
 
-See the product blueprint, [roadmap](ROADMAP.md), [contribution guide](CONTRIBUTING.md) and [security policy](SECURITY.md).
+---
 
-## License
+## 📚 Documentation
+
+- [Product & Engineering Blueprint](docs/FlowMate_Blueprint.md)
+- [Roadmap](ROADMAP.md)
+- [Phase Specifications](docs/phases/)
+- [OpenAPI 3.1 Contract](docs/openapi.yaml)
+- [Postman Collection](docs/postman/FlowMate.postman_collection.json)
+- [Contributing Guide](CONTRIBUTING.md)
+- [Security Policy](SECURITY.md)
+
+---
+
+## 🤝 Contributing
+
+Contributions follow Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`). See [CONTRIBUTING.md](CONTRIBUTING.md) for branch, testing, and AI contributor attribution rules.
+
+## 📄 License
 
 FlowMate is licensed under the [MIT License](LICENSE).
