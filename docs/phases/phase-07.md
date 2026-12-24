@@ -1,6 +1,8 @@
 # Phase 07 — Durable Runtime Engine, Transactional Outbox, BullMQ Worker & Manual Runs
 
 ## 1. Phase Objectives & Prerequisites
+> **v0.1 Focus Rule:** Complete this single killer end-to-end loop **before** building billing, marketplaces, or extra integrations: `Manual / Webhook Trigger → Validate → HTTP / MongoDB / Slack → Fail Step → Resume From Failed Step Without Repeating Completed Effects`. Pull core **Safe Checkpoint Resume** forward alongside the basic Execution Timeline right after this phase.
+
 - **Objective:** Build FlowMate's durable, inspectable workflow execution engine: run/node state machines in `packages/engine`, bounded `foreach` & `join` orchestration, core logic node executors (`manual` trigger, `validate`, `transform`, `condition`, `delay`), encrypted payload storage + log redaction, transactional outbox bridging MongoDB writes to BullMQ, isolated `apps/worker` processor claiming nodes via conditional lease + fencing tokens, and background reconciliation for missed dispatches and expired leases.
 - **Prerequisites:** Phase 05 (immutable `workflowVersions`, `packages/engine` validator, `packages/nodes` registry) and Phase 01 (MongoDB RS + Redis).
 
@@ -127,3 +129,21 @@ pnpm exec newman run docs/postman/FlowMate.postman_collection.json -e docs/postm
 - [ ] `delay` persists `wakeAt` and releases worker without blocking concurrency slots.
 - [ ] Payloads encrypted at rest (`<=1MB`) and secrets redacted in logs/events.
 - [ ] W05 & R02 integration + Newman tests pass.
+
+## 16. v0.1 Killer Loop & Self-Hosting Blueprint
+### 16.1 Exact v0.1 End-to-End Acceptance Loop
+Before spending time on billing, marketplace, or extra OAuth integrations, Phase 07 + early Phase 11 must prove this **single end-to-end scenario live against real MongoDB RS + Redis + Worker**:
+1. Create workflow: `Trigger (Manual/Webhook) → Validate → Step A (DB Write / HTTP) → Step B (Simulated 500 or real failure) → Step C (Notify)`.
+2. Run execution (`POST /run`) → `Step A` commits `succeeded` with durable checkpoint output; `Step B` fails with structured error code & redacted output; `Step C` remains `pending`.
+3. Fix the failure cause (or provide `inputOverride` on `Step B` in the resume dialog).
+4. Click **Resume from `Step B`** → creates linked run (`parentRunId` set, **same pinned `workflowVersionId`**):
+   - `Step A` is copied as `succeeded` (`reusedFromRunId` set) and is **NOT re-executed**.
+   - `Step B` runs with updated input/credential and succeeds.
+   - `Step C` executes and run reaches `succeeded`.
+
+### 16.2 Explicit Migration Number Alignment
+- Since `0001`–`0006` exist on `main` and Phase 05 uses `0007_workflow_collections.ts`, Phase 07's runtime migration **must** be named **`scripts/migrations/0008_runtime_collections.ts`** (not `0006`).
+
+### 16.3 One-Command Self-Hosting (`docker-compose.yml`, planned for v1.0)
+- Keep Windows no-Docker development (Atlas + WSL2 Redis) supported.
+- Add `infra/docker-compose.yml` running: `mongo` (single-node replica set `rs0` auto-initiated), `redis`, `api` (port `4000`), `worker`, and `web` (port `3000`) so any developer cloning FlowMate can run `docker compose up` in one command.

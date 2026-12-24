@@ -1,6 +1,8 @@
 # Phase 06 — Visual Workflow Studio & Version Diff UI
 
 ## 1. Phase Objectives & Prerequisites
+> **v0.1 Product Differentiator Priority:** Keep node `position` coordinates cleanly separated from logical graph config when exporting/diffing so workflow JSON stays **Git-friendly** (clean PR diffs). Prioritize the **side-by-side Version Diff Viewer** (`v1` vs `v2`) before activating new versions.
+
 - **Objective:** Build the interactive Visual Workflow Studio at `/w/:slug/workflows/:id/studio` using React Flow (`@xyflow/react`) inside the shared `AppShell` (collapsible sidebar retaining logo & navigation access), featuring a dynamic Node Palette, interactive DAG canvas with undo/redo/zoom/minimap/edge-insert, schema-driven Node Configuration Inspector (`Configuration`, `Input / Output`, `Advanced` tabs + upstream expression picker), Workflow Settings drawer, debounced autosave with 409 conflict resolution modal, Publish/Activate workflow, and `/w/:slug/workflows/:id/versions` immutable version history & visual/JSON diff viewer.
 - **Prerequisites:** Phase 05 (Node registry API `GET W/nodes`, Workflow draft/publish/activate/versions APIs).
 
@@ -91,3 +93,24 @@ pnpm build
 - [ ] Dynamic Node Inspector renders `Configuration`, `Input / Output`, and `Advanced` tabs from registry schemas.
 - [ ] Debounced autosave with `expectedRevision` and `409 Conflict` resolution dialog verified.
 - [ ] Version history, diff viewer, and restore-as-draft work end-to-end.
+
+## 16. v0.1 Differentiator Specification (Git-Friendly Export & Version Diff)
+### 16.1 Clean Git-Friendly Workflow Export / Import
+- **Goal:** Allow developers to store, review, and PR-diff workflows in Git without noisy canvas coordinate changes.
+- **Logical Export Format (`GET /api/v1/workspaces/:wid/workflows/:id/export?includeLayout=false`):**
+  - Strips `position` (`x`, `y`), `viewport`, `workspaceId`, `ownerId`, and all `credentialRef` IDs (replaced by `{ credentialAlias: string, provider: string }` placeholders).
+  - Sorts `nodes` by `id` and `edges` by `source + sourceHandle + target + targetHandle` for deterministic, minimal Git diffs.
+- **Import Validation (`POST /api/v1/workspaces/:wid/workflows/import`):**
+  - Validates JSON via `workflowGraphSchema` + `GraphValidator` (`422` on invalid DAG/cycle/forbidden expression).
+  - Remaps node/edge IDs only when importing into an existing workflow; preserves IDs when creating a new draft so diffs stay stable.
+  - Marks credential-requiring nodes as `needsConnection: true` until the user selects a workspace credential.
+
+### 16.2 Deterministic Graph Diff Algorithm (`packages/engine/src/diff.ts`)
+- **Function:** `computeGraphDiff(fromGraph: WorkflowGraph, toGraph: WorkflowGraph)` returning:
+  - `addedNodes`: nodes present in `toGraph` only
+  - `removedNodes`: nodes present in `fromGraph` only
+  - `modifiedNodes`: `{ nodeId, label, changedFields: Array<{ path, before, after }> }` comparing **logical fields only** (`type`, `version`, `label`, `config`, `credentialRef`, `timeoutMs`, `maxRetries`) — ignores `position` so moving a box on canvas never shows as a logic change!
+  - `addedEdges` / `removedEdges`: keyed by `${source}:${sourceHandle}->${target}:${targetHandle}`.
+- **UI Rule on `/w/:slug/workflows/:id/versions`:**
+  - Show a side-by-side diff summary badge (`+2 nodes`, `~1 config`, `-0 edges`) above the **Activate** button so users inspect *exact* logic changes before promoting `v2`.
+

@@ -1,6 +1,11 @@
 # Phase 11 — Reliability, Recovery, Effect Reconciliation & Simulation Sandbox
 
 ## 1. Phase Objectives & Prerequisites
+> **Signature Differentiator (Pulled Forward Into v0.1):** Safe Checkpoint Resume is FlowMate's primary wedge against n8n/Zapier. Support:
+> - **Explicit node badges:** `Succeeded (checkpoint saved)`, `Failed (safe to resume)`, and `Uncertain Effect (verify provider before retry)`.
+> - **Optional `inputOverride` on resume:** Let developers fix a bad payload/JSON right on the failed step and resume without editing or re-publishing the whole workflow.
+> - **Interactive "Break It & Resume" public sandbox** (v1.0 launch demo): 20-second no-signup walkthrough showing failure + duplicate-free checkpoint resume.
+
 - **Objective:** Deliver FlowMate's signature reliability differentiator: transient vs. non-retryable failure classification (`429`/`Retry-After`/network vs. `401`/`422`), Dead-Letter Queue (DLQ) handling, cooperative run cancellation (`AbortSignal`), the **Effect Intent Ledger** (`effectLedger`) for external side-effect reconciliation (`uncertain` outcome detection when a worker crashes after calling a provider), **Checkpoint-Preserving Resume** (`POST W/runs/:id/resume`) creating linked runs from the pinned version with explicit acknowledgement of uncertain/non-idempotent effects, and the **Simulation Sandbox** (`/w/:slug/workflows/:id/simulation`) executing workflows with zero external side effects.
 - **Prerequisites:** Phase 08 (Credentials/HTTP/Mongo), Phase 09 (External adapters), Phase 10 (Execution Centre UI).
 
@@ -115,3 +120,33 @@ pnpm exec newman run docs/postman/FlowMate.postman_collection.json -e docs/postm
 - [ ] Checkpoint-preserving `resume` creates linked `parentRunId` run with pinned version and uncertain-effect gate (`R05`).
 - [ ] Cooperative `cancel` halts new nodes and audits uncertainty (`R06`).
 - [ ] Simulation Sandbox executes full graph validation/mapping/fixtures with zero production effects (`R08`).
+
+## 16. Detailed Signature Differentiator Specifications (v0.1 / v1.0)
+### 16.1 Safe Checkpoint Resume With `inputOverride`
+- **Extended Request Contract (`POST /api/v1/workspaces/:wid/runs/:id/resume`):**
+  ```ts
+  {
+    fromNodeId: string;
+    acknowledgeUncertainEffects?: boolean;
+    inputOverride?: Record<string, unknown>; // Optional payload fix applied ONLY to fromNodeId for this recovery run
+  }
+  ```
+- **Exact Server Rules:**
+  1. Verify all upstream ancestors of `fromNodeId` are `succeeded` or `skipped` in the source run (`409 CHECKPOINT_INCOMPLETE` otherwise).
+  2. Validate `inputOverride` size `<= 1MB` and scan against prototype-pollution keys (`__proto__`, `constructor`, `prototype`); persist encrypted in `payloads` and record `overrideApplied: true` + actor ID in `auditEvents` (redacted).
+  3. Copy every ancestor `nodeRun` checkpoint into the linked recovery run with `reusedFromRunId: sourceRun._id` and `state: "succeeded"` so workers **never** re-execute them.
+  4. If `fromNodeId` or any downstream node has an `effectLedger` record in `intent` / `uncertain` state (or `sideEffectClass === "non_idempotent"` after an ambiguous crash), return **`409 UNCERTAIN_EFFECT_CONFIRMATION_REQUIRED`** listing the affected node IDs unless `acknowledgeUncertainEffects === true`.
+- **Exact UI Timeline Badges on `/w/:slug/executions/:runId`:**
+  - `Succeeded (checkpoint saved)` — emerald badge
+  - `Reused checkpoint` — mint/slate badge showing link to `parentRunId`
+  - `Failed (safe to resume)` — red badge with **Resume from this step** button
+  - `Uncertain Effect — verify provider before retry` — amber badge with mandatory acknowledgement checkbox + link to external effect metadata
+
+### 16.2 "Break It & Resume" Interactive Public Sandbox (v1.0 Launch Demo)
+- **Route:** `/demo` (linked from `"Try Live Recovery Demo"` button on `/`).
+- **Zero-Signup Safety:** Runs strictly in-memory / ephemeral session (no writes to real tenant workspaces, zero real SMTP/Slack/HTTP calls, hard rate limit per IP).
+- **Scripted 20-Second Flow:**
+  1. User clicks **Run Sample Workflow** (`Webhook → Validate → Save Record → Send Slack Alert`).
+  2. Step 1–3 succeed and display saved green checkpoints; **Step 4 intentionally fails** with a simulated `503 Service Unavailable`.
+  3. User clicks **Resume from Step 4** → Steps 1–3 show **`Reused checkpoint (not re-run)`**; Step 4 retries and succeeds.
+- **Explicit Labelling:** Banner clearly reads *"Interactive Sandbox — No real emails or external API calls are sent."* so FlowMate strictly honors the zero-fake-production-claims rule.

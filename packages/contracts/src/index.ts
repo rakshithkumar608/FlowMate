@@ -6,3 +6,5 @@ export * from './capabilities.js';
 export * from './auth.js';
 export * from './rbac.js';
 export * from './workspace.js';
+export * from './node.js';
+export * from './workflow.js';
