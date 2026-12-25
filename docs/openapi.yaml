@@ -221,6 +221,93 @@ paths:
       summary: Mark all notifications read
       responses:
         '200': { description: All marked read }
+  /workspaces/{wid}/nodes:
+    get:
+      summary: List all built-in node definitions and JSON schemas
+      responses:
+        '200': { description: Node registry list }
+  /workspaces/{wid}/nodes/{type}:
+    get:
+      summary: Get single node definition by type
+      responses:
+        '200': { description: Node definition }
+        '404': { description: Unknown node type }
+  /workspaces/{wid}/workflows:
+    get:
+      summary: List workflows with filters, tabs counts, and cursor pagination
+      responses:
+        '200': { description: Workflow summary list and real KPI counts }
+    post:
+      summary: Create a new workflow draft
+      responses:
+        '201': { description: Draft workflow created }
+  /workspaces/{wid}/workflows/{id}:
+    get:
+      summary: Get workflow including draft graph
+      responses:
+        '200': { description: Workflow DTO }
+    patch:
+      summary: Update workflow name, description, or settings
+      responses:
+        '200': { description: Updated workflow }
+    delete:
+      summary: Soft-delete draft or archived workflow
+      responses:
+        '204': { description: Deleted }
+        '409': { description: Cannot delete active workflow }
+  /workspaces/{wid}/workflows/{id}/draft:
+    put:
+      summary: Save draft graph with optimistic concurrency revision check
+      responses:
+        '200': { description: Saved with incremented revision }
+        '409': { description: Stale revision conflict }
+  /workspaces/{wid}/workflows/{id}/validate:
+    post:
+      summary: Validate DAG graph via Kahn topological sort and expression parser
+      responses:
+        '200': { description: Valid graph }
+        '422': { description: Validation issues }
+  /workspaces/{wid}/workflows/{id}/publish:
+    post:
+      summary: Publish immutable workflow version snapshot
+      responses:
+        '201': { description: Immutable version created }
+        '422': { description: Graph invalid }
+  /workspaces/{wid}/workflows/{id}/activate:
+    post:
+      summary: Activate published version and enable trigger metadata
+      responses:
+        '200': { description: Workflow active }
+  /workspaces/{wid}/workflows/{id}/pause:
+    post:
+      summary: Pause active workflow and disable triggers
+      responses:
+        '200': { description: Workflow paused }
+  /workspaces/{wid}/workflows/{id}/archive:
+    post:
+      summary: Archive workflow and disable triggers
+      responses:
+        '200': { description: Workflow archived }
+  /workspaces/{wid}/workflows/{id}/duplicate:
+    post:
+      summary: Duplicate workflow into a new draft
+      responses:
+        '201': { description: Duplicated draft }
+  /workspaces/{wid}/workflows/{id}/versions:
+    get:
+      summary: List immutable workflow versions
+      responses:
+        '200': { description: Version history }
+  /workspaces/{wid}/workflows/{id}/versions/{version}:
+    get:
+      summary: Get single immutable workflow version
+      responses:
+        '200': { description: Version snapshot }
+  /workspaces/{wid}/workflows/{id}/versions/{version}/restore:
+    post:
+      summary: Copy version graph back into draftGraph
+      responses:
+        '200': { description: Restored draft }
 components:
   schemas:
     Meta:
