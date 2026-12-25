@@ -114,13 +114,21 @@
       "item": [
         {
           "name": "Auth Capabilities",
-          "request": { "method": "GET", "url": "{{baseUrl}}/auth/capabilities" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/capabilities"
+          }
         },
         {
           "name": "Register User",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/auth/register",
             "body": {
               "mode": "raw",
@@ -132,16 +140,29 @@
           "name": "Verify Email",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/auth/verify-email",
-            "body": { "mode": "raw", "raw": "{\n  \"token\": \"PASTE_TOKEN_FROM_INBOX\"\n}" }
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"PASTE_TOKEN_FROM_INBOX\"\n}"
+            }
           }
         },
         {
           "name": "Login",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/auth/login",
             "body": {
               "mode": "raw",
@@ -151,19 +172,31 @@
         },
         {
           "name": "Get Current User (/auth/me)",
-          "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me"
+          }
         },
         {
           "name": "Refresh Session",
-          "request": { "method": "POST", "url": "{{baseUrl}}/auth/refresh" }
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/refresh"
+          }
         },
         {
           "name": "List Sessions",
-          "request": { "method": "GET", "url": "{{baseUrl}}/auth/sessions" }
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/sessions"
+          }
         },
         {
           "name": "Logout",
-          "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout" }
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/logout"
+          }
         }
       ]
     },
@@ -181,29 +214,145 @@
         }
       ],
       "item": [
-        { "name": "List Workspaces", "request": { "method": "GET", "url": "{{baseUrl}}/workspaces" } },
-        { "name": "Check Slug", "request": { "method": "GET", "url": "{{baseUrl}}/workspaces/check-slug?slug=acme-ops" } },
+        {
+          "name": "List Workspaces",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/workspaces"
+          }
+        },
+        {
+          "name": "Check Slug",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/workspaces/check-slug?slug=acme-ops"
+          }
+        },
         {
           "name": "Create Workspace",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/workspaces",
-            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Acme Ops\",\n  \"slug\": \"acme-ops\"\n}" }
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Acme Ops\",\n  \"slug\": \"acme-ops\"\n}"
+            }
           }
         },
-        { "name": "Get Workspace", "request": { "method": "GET", "url": "{{baseUrl}}/workspaces/{{workspaceId}}" } },
-        { "name": "List Members", "request": { "method": "GET", "url": "{{baseUrl}}/workspaces/{{workspaceId}}/members" } },
+        {
+          "name": "Get Workspace",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/workspaces/{{workspaceId}}"
+          }
+        },
+        {
+          "name": "List Members",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/workspaces/{{workspaceId}}/members"
+          }
+        },
         {
           "name": "Invite Teammate",
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": "{{baseUrl}}/workspaces/{{workspaceId}}/invitations",
-            "body": { "mode": "raw", "raw": "{\n  \"email\": \"teammate@example.com\",\n  \"role\": \"editor\"\n}" }
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"teammate@example.com\",\n  \"role\": \"editor\"\n}"
+            }
           }
         },
-        { "name": "List Notifications", "request": { "method": "GET", "url": "{{baseUrl}}/workspaces/{{workspaceId}}/notifications" } }
+        {
+          "name": "List Notifications",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/workspaces/{{workspaceId}}/notifications"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Workflows",
+      "item": [
+        {
+          "name": "List Node Registry",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/workspaces/{{workspaceId}}/nodes"
+          }
+        },
+        {
+          "name": "List Workflows",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/workspaces/{{workspaceId}}/workflows"
+          }
+        },
+        {
+          "name": "Create Workflow",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/workspaces/{{workspaceId}}/workflows",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Client Enquiry Automation\",\n  \"description\": \"Validate payload and send alert\",\n  \"initialTrigger\": \"manual\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Save Valid Draft",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/workspaces/{{workspaceId}}/workflows/{{workflowId}}/draft",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": 0,\n  \"graph\": {\n    \"nodes\": [\n      { \"id\": \"t1\", \"type\": \"manual\", \"version\": 1, \"label\": \"Start\", \"position\": { \"x\": 100, \"y\": 100 }, \"config\": {} },\n      { \"id\": \"h1\", \"type\": \"http\", \"version\": 1, \"label\": \"Call API\", \"position\": { \"x\": 320, \"y\": 100 }, \"config\": { \"method\": \"GET\", \"url\": \"https://httpbin.org/get\" } }\n    ],\n    \"edges\": [\n      { \"id\": \"e1\", \"source\": \"t1\", \"sourceHandle\": \"out\", \"target\": \"h1\", \"targetHandle\": \"in\" }\n    ]\n  }\n}"
+            }
+          }
+        },
+        {
+          "name": "Publish Workflow",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/workspaces/{{workspaceId}}/workflows/{{workflowId}}/publish",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedRevision\": 1\n}"
+            }
+          }
+        }
       ]
     }
   ]

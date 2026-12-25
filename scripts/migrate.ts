@@ -7,6 +7,7 @@ import { migration0003 } from './migrations/0003_update_yearly_plan_pricing.js';
 import { migration0004 } from './migrations/0004_auth_collections.js';
 import { migration0005 } from './migrations/0005_session_used_token_index.js';
 import { migration0006 } from './migrations/0006_tenancy_collections.js';
+import { migration0007 } from './migrations/0007_workflow_collections.js';
 
 const migrations = [
   migration0001,
@@ -15,6 +16,7 @@ const migrations = [
   migration0004,
   migration0005,
   migration0006,
+  migration0007,
 ];
 
 async function runMigrations() {

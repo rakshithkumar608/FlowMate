@@ -5,8 +5,10 @@ import type { Logger } from 'pino';
 import type { Transporter } from 'nodemailer';
 import type { ServerEnv } from '@flowmate/config';
 import { AuthController } from '../controllers/auth.controller.js';
+import { NodeController } from '../controllers/node.controller.js';
 import { NotificationController } from '../controllers/notification.controller.js';
 import { TeamController } from '../controllers/team.controller.js';
+import { WorkflowController } from '../controllers/workflow.controller.js';
 import { WorkspaceController } from '../controllers/workspace.controller.js';
 import { createAuthenticateMiddleware } from '../middleware/authenticate.js';
 import { createResolveWorkspaceMiddleware } from '../middleware/resolveWorkspace.js';
@@ -17,7 +19,10 @@ import { MembershipRepository } from '../repositories/membership.repo.js';
 import { NotificationRepository } from '../repositories/notification.repo.js';
 import { OAuthAccountRepository } from '../repositories/oauthAccount.repo.js';
 import { SessionRepository } from '../repositories/session.repo.js';
+import { TriggerRepository } from '../repositories/trigger.repo.js';
 import { UserRepository } from '../repositories/user.repo.js';
+import { WorkflowRepository } from '../repositories/workflow.repo.js';
+import { WorkflowVersionRepository } from '../repositories/workflowVersion.repo.js';
 import { WorkspaceRepository } from '../repositories/workspace.repo.js';
 import { AuthService } from '../services/auth.service.js';
 import { CapabilitiesService } from '../services/capabilities.service.js';
@@ -28,10 +33,12 @@ import { OAuthService } from '../services/oauth.service.js';
 import { PlansService } from '../services/plans.service.js';
 import { SearchService } from '../services/search.service.js';
 import { TokenService } from '../services/token.service.js';
+import { WorkflowService } from '../services/workflow.service.js';
 import { WorkspaceService } from '../services/workspace.service.js';
 import { createAuthRouter } from './auth.routes.js';
 import { createHealthRouter, HealthDependencies } from './health.routes.js';
 import { createPublicRouter } from './public.routes.js';
+import { createWorkflowRouter } from './workflow.routes.js';
 import { createWorkspaceRouter } from './workspace.routes.js';
 
 export interface ApiDependencies {
@@ -122,6 +129,30 @@ export function createApiV1Router({
       workspaceController,
       teamController,
       notificationController,
+    }),
+  );
+
+  const workflowRepo = new WorkflowRepository(db);
+  const versionRepo = new WorkflowVersionRepository(db);
+  const triggerRepo = new TriggerRepository(db);
+  const workflowService = new WorkflowService(
+    mongoClient,
+    workflowRepo,
+    versionRepo,
+    triggerRepo,
+    auditRepo,
+  );
+  const nodeController = new NodeController();
+  const workflowController = new WorkflowController(workflowService);
+
+  router.use(
+    '/workspaces/:wid',
+    createWorkflowRouter({
+      env,
+      authenticate,
+      resolveWorkspace,
+      nodeController,
+      workflowController,
     }),
   );
   return router;
